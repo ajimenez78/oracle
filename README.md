@@ -1,31 +1,137 @@
 # Oracle
 
-A personal oracle built on your own second brain: ask questions in natural language and get answers based only on your Notion workspace, with links to the pages the answers came from.
+Oracle connects to your Notion workspace and helps you organize unstructured pages and notes with the **PARA method** (Projects, Areas, Resources, Archives). An AI reads the pages you select, proposes where each one should go and explains why. You review the proposals, choose the destination and approve what gets applied. Oracle never changes Notion without your approval, and every applied batch can be undone.
 
 ## Status
 
-Early stage. The design is in [`specs/SPEC.md`](specs/SPEC.md), which is the source of truth for the project. The code in [`legacy/`](legacy/) is the original proof of concept, kept only as a reference.
+MVP in development. The backend API is built first; the frontend consumes it through the contract in [`openapi.yaml`](openapi.yaml).
 
-## How it will work
+Why the project looks like this, and what changed from the original idea, is explained in [`docs/product_feedback/product_feedback.md`](docs/product_feedback/product_feedback.md).
 
-Oracle is a retrieval-augmented generation (RAG) system built as serverless microservices on AWS:
+## How it works
 
-| Component | What it does |
+1. **Connect.** The user signs in with Notion (OAuth 2.0) and chooses which pages Oracle can access.
+2. **Select.** The user picks the pages to organize (the `scope`).
+3. **Propose.** Oracle analyzes those pages in the background and proposes a PARA destination for each one. Ambiguous pages get several options, each with a short reason, plus a suggested one.
+4. **Review and apply.** The user chooses a destination for each change and approves only the ones they want. Oracle moves those pages and records where each one was before.
+5. **Undo.** The user can revert an applied batch. If a page was moved manually in Notion after the batch, Oracle reports a conflict instead of overwriting it.
+
+## Product rules
+
+- **Human in the loop.** The AI only proposes. Nothing is written to Notion until the user approves it.
+- **Only moves.** Oracle changes a page's parent. It never edits content, renames or deletes pages.
+- **Traceable and reversible.** Before moving a page, Oracle stores its original parent so the whole batch (`changeSetId`) can be undone.
+- **On demand.** Everything runs when the user asks. There is no background sync and no automatic change.
+
+### Out of scope for the MVP
+
+- Conversational chatbot over the notes.
+- Autonomous agents.
+- Automatic generation of drafts or content.
+- Automatic or scheduled background synchronization.
+- Sources other than Notion.
+
+## API
+
+Base URL: `/api`. All endpoints use `application/json`, except the OAuth redirects. The full contract, with request and response schemas and error codes, is in [`openapi.yaml`](openapi.yaml) and is the single agreement between frontend and backend.
+
+| Method | Path | Result | What it does |
+|---|---|---|---|
+| `GET` | `/api/auth/notion` | Redirect | Starts the Notion OAuth flow. |
+| `GET` | `/api/auth/notion/callback` | Redirect | Exchanges the OAuth code for a Notion token and creates the user session. |
+| `GET` | `/api/pages` | `200` | Lists the pages the user authorized, so the frontend can build the `scope`. |
+| `POST` | `/api/proposals` | `202` | Starts an asynchronous analysis of the pages in `scope`. Returns the proposal `id` with status `processing`. |
+| `GET` | `/api/proposals/{id}` | `200` | Returns the proposal status (`processing`, `ready`, `failed`) and its changes with options. Read only. |
+| `POST` | `/api/proposals/{id}/apply` | `200` | Applies only the approved changes, each to the destination the user chose. Returns a `changeSetId`. |
+| `POST` | `/api/changes/{id}/undo` | `200` | Reverts an applied batch, unless a page was moved again in Notion afterwards. |
+
+## Architecture
+
+```
+Frontend ──> API Gateway ──> AWS Lambda (Flask) ──> Notion API
+                                   │           └──> OpenAI API
+                                   └──> Persistence (DynamoDB, planned)
+```
+
+- **One Flask app behind API Gateway.** Flask handles routing inside a single Lambda function, wrapped with `serverless-wsgi`. This is already set up in [`serverless.yml`](serverless.yml) and [`src/app.py`](src/app.py).
+- **Proposals are asynchronous.** API Gateway cuts requests at 29 seconds, and analyzing several pages with an LLM can take longer. `POST /api/proposals` stores the request, answers `202 Accepted` right away and the analysis runs in the background. The frontend polls `GET /api/proposals/{id}` until it is `ready` or `failed`.
+- **AI only where it is needed.** The LLM classifies pages and explains its choices (OpenAI Structured Outputs, so the response always matches a JSON schema). Applying and undoing are plain Notion API calls, so they are predictable.
+
+### Stack
+
+| Area | Choice |
 |---|---|
-| **ingestion** | Syncs pages from Notion on a schedule or on demand. Only changed pages are processed. |
-| **knowledge** | Splits pages into chunks, creates embeddings, and serves semantic search. |
-| **chat** | Answers questions from the retrieved notes only, streams the answer and cites its sources. If no relevant notes are found, it says so instead of guessing. |
-| **platform** | Shared HTTP API, authentication, event bus, alarms and budget. |
-| **frontend** | React web app for chatting, browsing conversations and checking sync status. |
+| Language | Python 3.12 |
+| Web framework | Flask |
+| Hosting | AWS Lambda (arm64) behind API Gateway, deployed with Serverless Framework v4 |
+| Notion | Official REST API, OAuth 2.0 public integration |
+| AI | OpenAI API with Structured Outputs |
+| Persistence | DynamoDB (planned) |
 
-Services talk to each other through versioned contracts (OpenAPI and event schemas) and can be deployed independently.
+### Open technical questions
 
-**Stack:** Python 3.12 on AWS Lambda, Serverless Framework, EventBridge + SQS, DynamoDB, S3 Vectors, OpenAI (gpt-4o-mini and OpenAI embeddings), React + TypeScript.
+- **Moving pages in Notion.** Before building `apply` and `undo`, confirm which parent changes the Notion API supports (page to page, page to database), which `Notion-Version` is needed, and how to handle the cases it does not support.
+- **Session.** The session is kept modular so it works with an `HttpOnly` cookie or with `Authorization: Bearer <token>`. The frontend has not chosen yet.
+- **Background work.** How the analysis runs after the `202` (asynchronous Lambda invocation or a queue) is decided when that endpoint is built.
+
+## Repository layout
+
+```
+openapi.yaml           API contract (OpenAPI 3.0.3)
+src/app.py             Entry point: builds the app for Lambda and `flask run`
+src/oracle_api/        Backend API package
+  __init__.py          App factory (create_app)
+  config.py            Settings read from environment variables
+  errors.py            ApiError and error handlers (contract error format)
+  routes/              One blueprint per resource, under /api
+tests/                 pytest suite
+src/oracle/            Original proof of concept (read-only reference)
+openspec/              Specs and change history (OpenSpec workflow)
+docs/                  Product research and historical design documents
+serverless.yml         Lambda and API Gateway configuration
+requirements.txt       Dependencies packaged into Lambda
+requirements-dev.txt   Local development and test dependencies
+pyproject.toml         pytest settings and the proof of concept's environment
+```
+
+## Local development
+
+Requires Python 3.12 (the Lambda runtime). With [uv](https://docs.astral.sh/uv/):
+
+```
+uv venv --python 3.12 .venv
+uv pip install --python .venv -r requirements-dev.txt
+cp .env.example .env
+```
+
+Run the tests:
+
+```
+.venv/Scripts/python -m pytest        # Windows
+.venv/bin/python -m pytest            # macOS / Linux
+```
+
+Run the API on http://localhost:5000 (for example `GET /api/health`):
+
+```
+flask --app app:app run --debug       # with the venv active and PYTHONPATH=src
+```
+
+In VS Code, the **Oracle API (Flask)** and **Oracle tests (pytest)** launch configurations in `.vscode/launch.json` run both with the debugger attached.
+
+To run the API through the Lambda handler with an emulated API Gateway (`serverless offline start`), and to deploy it, see [`README-SERVERLESS.md`](README-SERVERLESS.md).
+
+Every package the Lambda code imports must be listed in `requirements.txt`. Development-only packages go in `requirements-dev.txt`. `pyproject.toml` and `uv.lock` are not used for the Lambda package.
 
 ## Privacy
 
-Your note content is sent only to the configured AI provider (OpenAI by default) to create embeddings and generate answers. The Notion integration only needs read access.
+- The text of the pages the user selects is sent to the AI provider (OpenAI) only to classify them.
+- The Notion integration needs to read content and to update it, because moving a page changes its parent.
+- Notion tokens are stored on the server and are never logged or sent to the frontend.
 
-## Legacy proof of concept
+## History
 
-`legacy/` contains the first prototype: `vectorize.py` indexes four Notion root pages into a local Chroma database, and `run_chat.py` starts a Gradio chat over it using LangChain. It is kept for reference and as the quality baseline the new system must meet or beat. It is not part of the new architecture.
+Oracle started as a RAG chatbot that answered questions from a Notion second brain. After talking with users, the team changed the MVP to the organization assistant described above.
+
+- [`docs/PRODUCT_BRIEF.md`](docs/PRODUCT_BRIEF.md), [`docs/SPEC.md`](docs/SPEC.md) and [`docs/CLOUD_DESIGN.md`](docs/CLOUD_DESIGN.md) describe that original scope. They are kept as history and are no longer the source of truth.
+- [`src/oracle/`](src/oracle/) holds the original proof of concept. `vectorize.py` contains a Notion reader (block traversal, pagination, retries) whose patterns can be reused. `run_chat.py` (Gradio + LangChain chat) is not part of the MVP.

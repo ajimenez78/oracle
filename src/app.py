@@ -1,40 +1,10 @@
-from dotenv import load_dotenv
-from flask import Flask, jsonify, make_response
-from openai import OpenAI  
-import os
+"""Entry point of the API.
 
-load_dotenv(override=True)
-os.environ['AWS_BEARER_TOKEN_BEDROCK'] = os.getenv('AWS_BEARER_TOKEN_BEDROCK')
-os.environ['OPENAI_API_KEY'] = os.getenv('OPENAI_API_KEY')
-os.environ['OPENAI_BASE_URL'] = os.getenv('OPENAI_BASE_URL')
+serverless-wsgi loads the `app` object of this module in Lambda (see
+`custom.wsgi.app` in serverless.yml), and `flask --app app run` uses it locally.
+All the code lives in the `oracle_api` package.
+"""
 
+from oracle_api import create_app
 
-app = Flask(__name__)
-
-llm_client = OpenAI()
-
-@app.route("/")
-def hello_from_root():
-    return jsonify(message='Hello from root!')
-
-
-@app.route("/hello")
-def hello():
-    return jsonify(message='Hello from path!')
-
-
-@app.route("/bedrockTest")
-def bedrock_test():
-    response = llm_client.responses.create( 
-        model="openai.gpt-oss-120b", 
-        input=[ 
-            {"role": "user", "content": "Write a one-sentence bedtime story about a unicorn."} 
-        ] 
-    )  
-
-    return response.output_text
-
-
-@app.errorhandler(404)
-def resource_not_found(e):
-    return make_response(jsonify(error='Not found!'), 404)
+app = create_app()
