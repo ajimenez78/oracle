@@ -14,10 +14,15 @@ info:
 
     All endpoints use `application/json`, except the OAuth redirects.
 
+    Any endpoint can answer `500` with code `internal_error` if something
+    unexpected fails. The message never includes internal details.
+
 servers:
   - url: /api
 
 tags:
+  - name: health
+    description: Service status.
   - name: auth
     description: Notion OAuth 2.0 sign-in.
   - name: pages
@@ -34,6 +39,21 @@ security:
   - bearerAuth: []
 
 paths:
+  /health:
+    get:
+      tags: [health]
+      operationId: getHealth
+      summary: Check that the API is running
+      description: Does not call Notion, OpenAI or the database. Used to check deployments.
+      security: []
+      responses:
+        "200":
+          description: The API is running.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+
   /auth/notion:
     get:
       tags: [auth]
@@ -279,6 +299,16 @@ components:
       example: proposal-789
 
   schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+      example:
+        status: ok
+
     NotionId:
       type: string
       description: Id of a Notion page.
@@ -539,6 +569,7 @@ components:
             - `already_undone`: the batch was already undone.
             - `notion_error`: Notion failed or did not answer.
             - `analysis_failed`: the AI analysis could not be completed.
+            - `internal_error`: unexpected server error.
           enum:
             - invalid_request
             - unauthorized
@@ -551,6 +582,7 @@ components:
             - already_undone
             - notion_error
             - analysis_failed
+            - internal_error
         message:
           type: string
           description: Human-readable explanation, for logs and debugging.
