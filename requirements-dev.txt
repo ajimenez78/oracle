@@ -1,0 +1,5 @@
+# Local development and tests only. Never packaged into Lambda.
+-r requirements.txt
+pytest==8.4.2
+# Lets `flask run` load variables from .env automatically.
+python-dotenv==1.1.1
