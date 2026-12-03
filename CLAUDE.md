@@ -15,10 +15,12 @@ Oracle is an MVP SaaS (frontend + backend API) that connects to Notion and helps
 
 ## Current state
 
-- `src/app.py` is the Flask app served by Lambda through `serverless-wsgi`. It still has only the template routes (`/`, `/hello`, `/bedrockTest`).
-- `requirements.txt` holds the Lambda dependencies. `pyproject.toml` and `uv.lock` describe the local environment and still include the proof of concept; they are not packaged.
+- `src/app.py` only builds the app with `create_app()`. serverless-wsgi loads its `app` object in Lambda (`custom.wsgi.app: src/app.app`), so keep that name and location.
+- `src/oracle_api/` is the API package: app factory in `__init__.py`, settings in `config.py`, `ApiError` and the error handlers in `errors.py`, and one blueprint per resource in `routes/`, all under the `/api` blueprint. Only `GET /api/health` is implemented so far.
+- Endpoints raise `ApiError(status, code, message, details)` with a code from the contract; they never build error responses themselves. Required environment variables are read with `require_env()` when the app is created.
+- `requirements.txt` holds the Lambda dependencies; `requirements-dev.txt` adds development and test tools. `pyproject.toml` holds the pytest settings; its dependencies and `uv.lock` belong to the proof of concept and are not packaged.
 - `src/oracle/` is the original proof of concept. Treat it as a read-only reference and never import from it. `vectorize.py` has a Notion reader with timeouts, retries with backoff and jitter, pagination and error handling whose patterns can be reused.
-- There are no tests, linters or persistence yet.
+- Tests: `python -m pytest` from the repo root, inside the `.venv` (Python 3.12). Every endpoint gets tests for its success and error responses. No linters or persistence yet.
 
 ## Product rules (binding)
 

@@ -77,21 +77,51 @@ Frontend ──> API Gateway ──> AWS Lambda (Flask) ──> Notion API
 ## Repository layout
 
 ```
-openapi.yaml        API contract (OpenAPI 3.0.3)
-src/app.py          Flask app (Lambda entry point through serverless-wsgi)
-src/oracle/         Original proof of concept (read-only reference)
-openspec/           Specs and change history (OpenSpec workflow)
-docs/               Product research and historical design documents
-serverless.yml      Lambda and API Gateway configuration
-requirements.txt    Dependencies packaged into Lambda
-pyproject.toml      Local environment (still includes the proof of concept)
+openapi.yaml           API contract (OpenAPI 3.0.3)
+src/app.py             Entry point: builds the app for Lambda and `flask run`
+src/oracle_api/        Backend API package
+  __init__.py          App factory (create_app)
+  config.py            Settings read from environment variables
+  errors.py            ApiError and error handlers (contract error format)
+  routes/              One blueprint per resource, under /api
+tests/                 pytest suite
+src/oracle/            Original proof of concept (read-only reference)
+openspec/              Specs and change history (OpenSpec workflow)
+docs/                  Product research and historical design documents
+serverless.yml         Lambda and API Gateway configuration
+requirements.txt       Dependencies packaged into Lambda
+requirements-dev.txt   Local development and test dependencies
+pyproject.toml         pytest settings and the proof of concept's environment
 ```
 
 ## Local development
 
-See [`README-SERVERLESS.md`](README-SERVERLESS.md) to install dependencies, run the API locally with `serverless offline start` and deploy it.
+Requires Python 3.12 (the Lambda runtime). With [uv](https://docs.astral.sh/uv/):
 
-Every package the Lambda code imports must be listed in `requirements.txt`; `pyproject.toml` and `uv.lock` are not used for the Lambda package.
+```
+uv venv --python 3.12 .venv
+uv pip install --python .venv -r requirements-dev.txt
+cp .env.example .env
+```
+
+Run the tests:
+
+```
+.venv/Scripts/python -m pytest        # Windows
+.venv/bin/python -m pytest            # macOS / Linux
+```
+
+Run the API on http://localhost:5000 (for example `GET /api/health`):
+
+```
+flask --app app:app run --debug       # with the venv active and PYTHONPATH=src
+```
+
+In VS Code, the **Oracle API (Flask)** and **Oracle tests (pytest)** launch configurations in `.vscode/launch.json` run both with the debugger attached.
+
+To run the API through the Lambda handler with an emulated API Gateway (`serverless offline start`), and to deploy it, see [`README-SERVERLESS.md`](README-SERVERLESS.md).
+
+Every package the Lambda code imports must be listed in `requirements.txt`. Development-only packages go in `requirements-dev.txt`. `pyproject.toml` and `uv.lock` are not used for the Lambda package.
 
 ## Privacy
 
