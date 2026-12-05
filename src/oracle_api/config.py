@@ -1,0 +1,44 @@
+"""Application settings, read from environment variables.
+
+Settings are read once, when the app is created, so a missing or invalid value
+fails at startup with a clear message instead of in the middle of a request.
+"""
+
+import os
+from dataclasses import dataclass
+
+VALID_ENVIRONMENTS = ("development", "test", "production")
+
+
+class ConfigError(RuntimeError):
+    """A required setting is missing or has an invalid value."""
+
+
+def require_env(name: str) -> str:
+    """Return the value of a required environment variable.
+
+    Raises ConfigError, naming the variable, when it is missing or empty.
+    """
+    value = os.environ.get(name, "").strip()
+    if not value:
+        raise ConfigError(f"Missing required environment variable: {name}")
+    return value
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Settings the app needs. New settings are added here as endpoints need them."""
+
+    environment: str = "development"
+
+    def __post_init__(self) -> None:
+        if self.environment not in VALID_ENVIRONMENTS:
+            raise ConfigError(
+                f"Invalid ORACLE_ENVIRONMENT {self.environment!r}; "
+                f"expected one of {', '.join(VALID_ENVIRONMENTS)}"
+            )
+
+    @classmethod
+    def from_env(cls) -> "Settings":
+        """Build the settings from the process environment."""
+        return cls(environment=os.environ.get("ORACLE_ENVIRONMENT", "development"))

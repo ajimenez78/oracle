@@ -82,26 +82,16 @@ unzip -l .serverless/oracle.zip | tail -1
 After successful deployment, you can call the created application via HTTP:
 
 ```
-curl https://xxxxxxx.execute-api.us-east-1.amazonaws.com/dev/
+curl https://xxxxxxx.execute-api.us-east-1.amazonaws.com/dev/api/health
 ```
 
 Which should result in the following response:
 
 ```json
-{ "message": "Hello from root!" }
+{ "status": "ok" }
 ```
 
-Calling the `/hello` path with:
-
-```
-curl https://xxxxxxx.execute-api.us-east-1.amazonaws.com/dev/hello
-```
-
-Should result in the following response:
-
-```json
-{ "message": "Hello from path!" }
-```
+The other endpoints are described in [`openapi.yaml`](openapi.yaml).
 
 ### Local development
 
@@ -138,16 +128,16 @@ Start the emulated API Gateway with:
 serverless offline start
 ```
 
-Check that it works by calling the `/hello` path:
+Check that it works by calling the health endpoint:
 
 ```
-curl http://localhost:3000/dev/hello
+curl http://localhost:3000/dev/api/health
 ```
 
 Which should result in the following response:
 
 ```json
-{ "message": "Hello from path!" }
+{ "status": "ok" }
 ```
 
 _Note_: use `serverless offline start`, not `serverless offline`. Only the `start` form generates the `wsgi_handler.py` shim that `serverless-wsgi` needs, so with bare `serverless offline` every request fails with `ModuleNotFoundError: No module named 'wsgi_handler'`.

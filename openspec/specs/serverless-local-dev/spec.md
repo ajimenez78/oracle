@@ -9,17 +9,13 @@ Lets developers run the serverless `api` Lambda function locally behind an emula
 ### Requirement: Single local start command
 The project SHALL provide one documented command that starts the local API Gateway emulation for the `api` function, and requests to it SHALL reach the Flask application through the deployed handler entry point (`wsgi_handler.handler`).
 
-#### Scenario: Root path responds locally
-- **WHEN** a developer runs the documented local start command and sends `GET http://localhost:3000/dev/`
-- **THEN** the response is HTTP 200 with body `{"message": "Hello from root!"}`
-
-#### Scenario: Proxied path responds locally
-- **WHEN** the local emulation is running and a developer sends `GET http://localhost:3000/dev/hello`
-- **THEN** the response is HTTP 200 with body `{"message": "Hello from path!"}`
+#### Scenario: Health endpoint responds locally
+- **WHEN** a developer runs the documented local start command and sends `GET http://localhost:3000/dev/api/health`
+- **THEN** the response is HTTP 200 with body `{"status": "ok"}`
 
 #### Scenario: Unknown path returns app-level 404
-- **WHEN** the local emulation is running and a developer sends `GET http://localhost:3000/dev/does-not-exist`
-- **THEN** the response is HTTP 404 with body `{"error": "Not found!"}`
+- **WHEN** the local emulation is running and a developer sends `GET http://localhost:3000/dev/api/does-not-exist`
+- **THEN** the response is HTTP 404 with an error body in the contract format whose `error.code` is `not_found`
 
 #### Scenario: No handler import error
 - **WHEN** any request is served by the local emulation

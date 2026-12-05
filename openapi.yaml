@@ -1,0 +1,649 @@
+openapi: 3.0.3
+
+info:
+  title: Oracle API
+  version: 0.1.0
+  description: |
+    Backend API of Oracle, an assistant that organizes Notion pages with the
+    PARA method (Projects, Areas, Resources, Archives).
+
+    Rules the API enforces:
+    - Proposals are read only. Notion is changed only by `apply` and `undo`.
+    - `apply` moves only the changes the user approved, each to one of its options.
+    - Before moving a page, the backend stores its original parent so the batch can be undone.
+
+    All endpoints use `application/json`, except the OAuth redirects.
+
+    Any endpoint can answer `500` with code `internal_error` if something
+    unexpected fails. The message never includes internal details.
+
+servers:
+  - url: /api
+
+tags:
+  - name: health
+    description: Service status.
+  - name: auth
+    description: Notion OAuth 2.0 sign-in.
+  - name: pages
+    description: Pages the user authorized in Notion.
+  - name: proposals
+    description: AI proposals to reorganize pages, and their application.
+  - name: changes
+    description: Applied batches of changes.
+
+# Every endpoint requires a session unless it overrides this.
+# Either scheme is enough: the frontend has not chosen between them yet.
+security:
+  - sessionCookie: []
+  - bearerAuth: []
+
+paths:
+  /health:
+    get:
+      tags: [health]
+      operationId: getHealth
+      summary: Check that the API is running
+      description: Does not call Notion, OpenAI or the database. Used to check deployments.
+      security: []
+      responses:
+        "200":
+          description: The API is running.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+
+  /auth/notion:
+    get:
+      tags: [auth]
+      operationId: startNotionAuth
+      summary: Start the Notion OAuth flow
+      description: |
+        Redirects the browser to the Notion authorization page. The backend
+        generates a random `state` value and keeps it to check it in the callback
+        (protection against CSRF).
+      security: []
+      responses:
+        "302":
+          description: Redirect to the Notion authorization page.
+          headers:
+            Location:
+              description: Notion authorization URL.
+              schema:
+                type: string
+                format: uri
+
+  /auth/notion/callback:
+    get:
+      tags: [auth]
+      operationId: completeNotionAuth
+      summary: Complete the Notion OAuth flow
+      description: |
+        Notion redirects here after the user accepts or rejects access. The backend
+        checks `state`, exchanges `code` for a Notion access token, stores the token
+        on the server, creates the user session and redirects to the frontend.
+
+        If something fails, it redirects to the frontend with an `error` query
+        parameter instead of showing an error page.
+      security: []
+      parameters:
+        - name: code
+          in: query
+          required: false
+          description: Authorization code. Present when the user granted access.
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: true
+          description: Value generated in `GET /auth/notion`.
+          schema:
+            type: string
+        - name: error
+          in: query
+          required: false
+          description: Present when the user denied access (for example `access_denied`).
+          schema:
+            type: string
+      responses:
+        "302":
+          description: Redirect to the frontend, with the session created or with an `error` parameter.
+          headers:
+            Location:
+              description: Frontend URL.
+              schema:
+                type: string
+                format: uri
+            Set-Cookie:
+              description: Session cookie (`HttpOnly`, `Secure`, `SameSite=Lax`), when cookie sessions are used.
+              schema:
+                type: string
+
+  /pages:
+    get:
+      tags: [pages]
+      operationId: listPages
+      summary: List the pages the user authorized
+      description: |
+        Returns the Notion pages Oracle can access, so the frontend can show them
+        and send their ids in the `scope` of a proposal. Results are paginated.
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: Value of `nextCursor` from the previous response.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One page of results.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "502":
+          $ref: "#/components/responses/NotionError"
+
+  /proposals:
+    post:
+      tags: [proposals]
+      operationId: createProposal
+      summary: Start an analysis of the selected pages
+      description: |
+        Asynchronous. The backend stores the request, answers right away and
+        analyzes the pages in the background, so the request never hits the
+        29-second API Gateway limit. Poll `GET /proposals/{id}` for the result.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProposalRequest"
+      responses:
+        "202":
+          description: Analysis started.
+          headers:
+            Location:
+              description: URL of the new proposal.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProposalSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /proposals/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ProposalId"
+    get:
+      tags: [proposals]
+      operationId: getProposal
+      summary: Get a proposal and its changes
+      description: |
+        Read only: never changes Notion. While the status is `processing`, the
+        response has no `changes`. When it is `ready`, it lists one change per
+        page, with one or more destination options and the suggested one.
+      responses:
+        "200":
+          description: The proposal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Proposal"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /proposals/{id}/apply:
+    parameters:
+      - $ref: "#/components/parameters/ProposalId"
+    post:
+      tags: [proposals]
+      operationId: applyProposal
+      summary: Apply the approved changes
+      description: |
+        Moves in Notion only the changes listed in the request, each to the
+        destination the user chose. The destination must be one of that change's
+        `options`. Changes not listed are ignored. Every change can be applied only
+        once.
+
+        A change that fails in Notion does not stop the others: it is counted in
+        `failed`. All the changes moved by this call form one batch (`changeSetId`)
+        that can be undone.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplyProposalRequest"
+      responses:
+        "200":
+          description: Result of the batch.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplyProposalResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /changes/{id}/undo:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The `changeSetId` returned by `apply`.
+        schema:
+          type: string
+        example: batch-456
+    post:
+      tags: [changes]
+      operationId: undoChangeSet
+      summary: Undo an applied batch
+      description: |
+        Moves every page of the batch back to the parent it had before `apply`.
+
+        Before moving anything, the backend checks that each page is still where
+        `apply` left it. If any page was moved afterwards (for example by hand in
+        Notion), nothing is undone and the response is `409` with code
+        `undo_conflict`, listing the affected pages.
+      responses:
+        "200":
+          description: The batch was undone.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UndoChangeSetResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/NotionError"
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: oracle_session
+      description: "`HttpOnly` session cookie set by the OAuth callback."
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: "Oracle session token sent as `Authorization: Bearer <token>`. It is not the Notion token."
+
+  parameters:
+    ProposalId:
+      name: id
+      in: path
+      required: true
+      description: Proposal id returned by `POST /proposals`.
+      schema:
+        type: string
+      example: proposal-789
+
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+      example:
+        status: ok
+
+    NotionId:
+      type: string
+      description: Id of a Notion page.
+      example: page-123
+
+    Page:
+      type: object
+      required: [id, title, url]
+      properties:
+        id:
+          $ref: "#/components/schemas/NotionId"
+        title:
+          type: string
+          example: Preparar una maratón
+        url:
+          type: string
+          format: uri
+          example: https://www.notion.so/page123
+        parentId:
+          type: string
+          nullable: true
+          description: Id of the parent page or database. `null` when the page is at the top level of the workspace.
+          example: page-100
+        lastEditedTime:
+          type: string
+          format: date-time
+
+    PageList:
+      type: object
+      required: [pages, nextCursor]
+      properties:
+        pages:
+          type: array
+          items:
+            $ref: "#/components/schemas/Page"
+        nextCursor:
+          type: string
+          nullable: true
+          description: Pass it as `cursor` to get the next results. `null` when there are no more.
+
+    CreateProposalRequest:
+      type: object
+      required: [scope]
+      additionalProperties: false
+      properties:
+        scope:
+          type: array
+          description: Ids of the pages to analyze.
+          minItems: 1
+          maxItems: 50
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/NotionId"
+      example:
+        scope: [notion-page-id-1, notion-page-id-2]
+
+    ProposalStatus:
+      type: string
+      enum: [processing, ready, failed]
+
+    ProposalSummary:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: string
+          example: proposal-789
+        status:
+          $ref: "#/components/schemas/ProposalStatus"
+      example:
+        id: proposal-789
+        status: processing
+
+    Proposal:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: string
+          example: proposal-789
+        status:
+          $ref: "#/components/schemas/ProposalStatus"
+        changes:
+          type: array
+          description: Present only when `status` is `ready`.
+          items:
+            $ref: "#/components/schemas/Change"
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
+      example:
+        id: proposal-789
+        status: ready
+        changes:
+          - id: change-1
+            pageId: page-123
+            title: Preparar una maratón
+            from:
+              id: page-100
+              path: Inbox
+            options:
+              - destinationId: page-200
+                path: Projects / Maratón 2027
+                reason: Objetivo concreto con fecha de finalización
+              - destinationId: page-300
+                path: Areas / Salud y deporte
+                reason: Responsabilidad personal continua
+            suggestedDestinationId: page-200
+
+    Change:
+      type: object
+      description: A proposed move of one page.
+      required: [id, pageId, title, from, options, suggestedDestinationId]
+      properties:
+        id:
+          type: string
+          example: change-1
+        pageId:
+          $ref: "#/components/schemas/NotionId"
+        title:
+          type: string
+        from:
+          $ref: "#/components/schemas/Location"
+        options:
+          type: array
+          description: Possible destinations. Ambiguous pages have more than one.
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/Option"
+        suggestedDestinationId:
+          type: string
+          description: The `destinationId` of the option the AI recommends.
+
+    Location:
+      type: object
+      description: Where the page is now.
+      required: [id, path]
+      properties:
+        id:
+          type: string
+          nullable: true
+          description: Id of the parent page or database. `null` when the page is at the top level of the workspace.
+        path:
+          type: string
+          description: Readable path of the parent, for display.
+          example: Inbox
+
+    Option:
+      type: object
+      required: [destinationId, path, reason]
+      properties:
+        destinationId:
+          $ref: "#/components/schemas/NotionId"
+        path:
+          type: string
+          example: Projects / Maratón 2027
+        reason:
+          type: string
+          description: Short explanation from the AI, shown to the user.
+          example: Objetivo concreto con fecha de finalización
+
+    ApplyProposalRequest:
+      type: object
+      required: [changes]
+      additionalProperties: false
+      properties:
+        changes:
+          type: array
+          description: Approved changes. Changes of the proposal that are not listed are ignored.
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/ApprovedChange"
+      example:
+        changes:
+          - id: change-1
+            destination: page-200
+
+    ApprovedChange:
+      type: object
+      required: [id, destination]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          description: Id of a change of this proposal.
+          example: change-1
+        destination:
+          type: string
+          description: The `destinationId` of one of the change's `options`.
+          example: page-200
+
+    ApplyProposalResponse:
+      type: object
+      required: [changeSetId, applied, failed]
+      properties:
+        changeSetId:
+          type: string
+          example: batch-456
+        applied:
+          type: integer
+          minimum: 0
+          example: 1
+        failed:
+          type: integer
+          minimum: 0
+          example: 0
+        results:
+          type: array
+          description: Outcome of each approved change, so the frontend can show which ones failed.
+          items:
+            $ref: "#/components/schemas/ChangeResult"
+
+    ChangeResult:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: string
+          example: change-1
+        status:
+          type: string
+          enum: [applied, failed]
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
+
+    UndoChangeSetResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [undone]
+      example:
+        status: undone
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
+
+    ErrorDetail:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: |
+            Stable code the frontend can rely on:
+            - `invalid_request`: the body or a parameter is not valid.
+            - `unauthorized`: missing or expired session.
+            - `not_found`: the resource does not exist or belongs to another user.
+            - `proposal_not_ready`: the proposal is not `ready` yet.
+            - `invalid_destination`: the destination is not one of the change's options.
+            - `change_already_applied`: a change was already applied.
+            - `unsupported_move`: Notion does not allow this move (for example, moving a database).
+            - `undo_conflict`: a page was moved after the batch was applied.
+            - `already_undone`: the batch was already undone.
+            - `notion_error`: Notion failed or did not answer.
+            - `analysis_failed`: the AI analysis could not be completed.
+            - `internal_error`: unexpected server error.
+          enum:
+            - invalid_request
+            - unauthorized
+            - not_found
+            - proposal_not_ready
+            - invalid_destination
+            - change_already_applied
+            - unsupported_move
+            - undo_conflict
+            - already_undone
+            - notion_error
+            - analysis_failed
+            - internal_error
+        message:
+          type: string
+          description: Human-readable explanation, for logs and debugging.
+        details:
+          type: object
+          description: Extra data, for example the conflicting page ids of an `undo_conflict`.
+          additionalProperties: true
+
+  responses:
+    BadRequest:
+      description: |
+        The request is not valid. Codes: `invalid_request`, `invalid_destination`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: invalid_destination
+              message: "Destination page-999 is not an option of change change-1."
+    Unauthorized:
+      description: Missing or expired session. Code `unauthorized`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: unauthorized
+              message: Sign in with Notion first.
+    NotFound:
+      description: The resource does not exist or belongs to another user. Code `not_found`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: not_found
+              message: Proposal proposal-789 not found.
+    Conflict:
+      description: |
+        The resource is not in a state that allows the operation. Codes:
+        `proposal_not_ready`, `change_already_applied`, `undo_conflict`, `already_undone`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: undo_conflict
+              message: Some pages were moved after the batch was applied.
+              details:
+                pageIds: [page-123]
+    NotionError:
+      description: Notion failed or did not answer. Code `notion_error`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error:
+              code: notion_error
+              message: Notion did not answer in time.

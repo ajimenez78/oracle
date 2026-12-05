@@ -31,6 +31,6 @@ schema: spec-driven
 #       guidance:
 #         - Summarize the archive outcome before finishing
 context: |
-     Tech stack: Python, Django, aws
+     Tech stack: Python 3.12, Flask, AWS Lambda + API Gateway (Serverless Framework v4), Notion API, OpenAI API
      We use conventional commits
-     Domain: Personal assistant
+     Domain: Notion organization assistant (PARA method) with human review and undo
