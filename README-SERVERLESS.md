@@ -39,11 +39,21 @@ and
 pip install -r requirements.txt
 ```
 
-and then perform deployment with:
+and then perform deployment with your AWS profile and your own stage (`serverless.yml` names no profile, so CI can use its OIDC role):
 
 ```
-serverless deploy
+export AWS_PROFILE=AdministratorAccess-891377214100
+serverless deploy --stage <your-name>
 ```
+
+Run it with the project virtual environment deactivated: the packager calls `python3.12 -m pip`, and the uv-created `.venv` has no pip.
+
+### Continuous deployment
+
+`.github/workflows/deploy-dev.yml` runs the tests and deploys the `dev` stage on every push to `develop`. It needs:
+
+- the repository variable `AWS_DEPLOY_ROLE_ARN`: an IAM role that trusts GitHub OIDC for `repo:ajimenez78/oracle:ref:refs/heads/develop`;
+- the repository secret `SERVERLESS_ACCESS_KEY`: an Access Key of the `moeve` org (app.serverless.com, Settings > Access Keys).
 
 After running deploy, you should see output similar to:
 

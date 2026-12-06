@@ -1,0 +1,50 @@
+# Runs the tests and deploys the "dev" stage on every push to develop.
+# Needs the repository variable AWS_DEPLOY_ROLE_ARN (IAM role assumed through
+# OIDC) and the repository secret SERVERLESS_ACCESS_KEY.
+name: Deploy dev
+
+on:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+  id-token: write # lets the job request the OIDC token for AWS
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - run: pip install -r requirements-dev.txt
+
+      - run: python -m pytest
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm install -g serverless
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-south-2
+
+      - run: serverless deploy --stage dev
+        env:
+          SERVERLESS_ACCESS_KEY: ${{ secrets.SERVERLESS_ACCESS_KEY }}
