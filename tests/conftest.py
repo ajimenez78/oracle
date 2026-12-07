@@ -11,7 +11,13 @@ from oracle_api.config import Settings
 @pytest.fixture
 def app() -> Flask:
     """A fresh app for each test, so tests never share state."""
-    app = create_app(Settings(environment="test"))
+    app = create_app(
+        Settings(
+            notion_client_id="test_client_id",
+            notion_redirect_uri="http://localhost:5000/api/auth/notion/callback",
+            environment="test",
+        )
+    )
     app.config["TESTING"] = True
     return app
 

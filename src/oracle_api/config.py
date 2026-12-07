@@ -29,6 +29,8 @@ def require_env(name: str) -> str:
 class Settings:
     """Settings the app needs. New settings are added here as endpoints need them."""
 
+    notion_client_id: str
+    notion_redirect_uri: str
     environment: str = "development"
 
     def __post_init__(self) -> None:
@@ -41,4 +43,8 @@ class Settings:
     @classmethod
     def from_env(cls) -> "Settings":
         """Build the settings from the process environment."""
-        return cls(environment=os.environ.get("ORACLE_ENVIRONMENT", "development"))
+        return cls(
+            notion_client_id=require_env("NOTION_CLIENT_ID"),
+            notion_redirect_uri=require_env("NOTION_REDIRECT_URI"),
+            environment=os.environ.get("ORACLE_ENVIRONMENT", "development"),
+        )
