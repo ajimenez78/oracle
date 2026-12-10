@@ -16,11 +16,14 @@ Oracle is an MVP SaaS (frontend + backend API) that connects to Notion and helps
 ## Current state
 
 - `src/app.py` only builds the app with `create_app()`. serverless-wsgi loads its `app` object in Lambda (`custom.wsgi.app: src/app.app`), so keep that name and location.
-- `src/oracle_api/` is the API package: app factory in `__init__.py`, settings in `config.py`, `ApiError` and the error handlers in `errors.py`, and one blueprint per resource in `routes/`, all under the `/api` blueprint. Only `GET /api/health` is implemented so far.
-- Endpoints raise `ApiError(status, code, message, details)` with a code from the contract; they never build error responses themselves. Required environment variables are read with `require_env()` when the app is created.
+- `src/oracle_api/` is the API package: app factory in `__init__.py`, settings in `config.py`, `ApiError` and the error handlers in `errors.py`, and one blueprint per resource in `routes/`, all under the `/api` blueprint. `notion.py` is the only module that calls the Notion API.
+- Implemented so far: `GET /api/health`, `GET /api/auth/notion` (redirect to Notion with a `state` cookie against CSRF) and `GET /api/auth/notion/callback` (checks `state` and exchanges the code for a Notion token). The token is not stored yet and there is no user session: that needs persistence and comes next.
+- Endpoints raise `ApiError(status, code, message, details)` with a code from the contract; they never build error responses themselves. The exception is the OAuth callback: the browser arrives from Notion, so it always redirects to `FRONTEND_URL`, with an `error` query parameter when something fails.
+- Required environment variables are read with `require_env()` when the app is created (see `.env.example`). A new required variable must be configured in the Lambda before deploying, or the whole API fails at startup. Secrets use `field(repr=False)` so they never appear in logs.
+- Calls to Notion have a timeout and raise `NotionError`. The OAuth token exchange is not retried on purpose: the code is single use, and the user can start the flow again.
 - `requirements.txt` holds the Lambda dependencies; `requirements-dev.txt` adds development and test tools. `pyproject.toml` holds the pytest settings; its dependencies and `uv.lock` belong to the proof of concept and are not packaged.
 - `src/oracle/` is the original proof of concept. Treat it as a read-only reference and never import from it. `vectorize.py` has a Notion reader with timeouts, retries with backoff and jitter, pagination and error handling whose patterns can be reused.
-- Tests: `python -m pytest` from the repo root, inside the `.venv` (Python 3.12). Every endpoint gets tests for its success and error responses. No linters or persistence yet.
+- Tests: `python -m pytest` from the repo root, inside the `.venv` (Python 3.12). Every endpoint gets tests for its success and error responses. Tests never reach Notion: `test_notion.py` fakes HTTP with `responses`, and route tests replace the `notion` functions with `monkeypatch` where they are imported (`oracle_api.routes.auth.exchange_code_for_token`). No linters or persistence yet.
 
 ## Product rules (binding)
 
