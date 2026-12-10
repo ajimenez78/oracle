@@ -31,6 +31,7 @@ class Settings:
 
     notion_client_id: str
     notion_redirect_uri: str
+    frontend_url: str
     environment: str = "development"
 
     def __post_init__(self) -> None:
@@ -46,5 +47,6 @@ class Settings:
         return cls(
             notion_client_id=require_env("NOTION_CLIENT_ID"),
             notion_redirect_uri=require_env("NOTION_REDIRECT_URI"),
+            frontend_url=require_env("FRONTEND_URL"),
             environment=os.environ.get("ORACLE_ENVIRONMENT", "development"),
         )

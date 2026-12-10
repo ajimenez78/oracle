@@ -36,3 +36,31 @@ def start_notion_auth() -> Response:
         samesite="Lax" # Why lax and not strict? Lax allows the cookie to be sent on top-level navigations, which is suitable for OAuth redirects.
     )
     return response
+
+@auth_blueprint.get("/notion/callback")
+def complete_notion_auth() -> Response:
+    settings = current_app.config["SETTINGS"]
+
+    expected_state = request.cookies.get(OAUTH_STATE_COOKIE, "")
+    received_state = request.args.get("state", "")
+
+    if not expected_state or not secrets.compare_digest(expected_state.encode(), received_state.encode()):
+        response = redirect_to_frontend(settings.frontend_url, error="invalid_state")
+    elif request.args.get("error"):
+        response = redirect_to_frontend(settings.frontend_url, error="access_denied")
+    elif not request.args.get("code"):
+        response = redirect_to_frontend(settings.frontend_url, error="invalid_request")
+    else:
+        # TODO 4c.2: exchange the code for a Notion token.
+        # TODO 4c.3: store the token and create the session.
+        response = redirect_to_frontend(settings.frontend_url)
+
+    response.delete_cookie(OAUTH_STATE_COOKIE)
+    return response
+
+
+def redirect_to_frontend(frontend_url: str, error: str | None = None) -> Response:
+    """Send the browser back to the frontend, with an error code when the flow failed."""
+    if error is None:
+        return redirect(frontend_url)
+    return redirect(f"{frontend_url}?{urlencode({'error': error})}")

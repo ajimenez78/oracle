@@ -108,10 +108,15 @@ paths:
             type: string
       responses:
         "302":
-          description: Redirect to the frontend, with the session created or with an `error` parameter.
+          description: |
+            Redirect to the frontend, with the session created or with an `error` parameter.
+            Possible `error` values:
+            - `invalid_state`: the `state` cookie is missing or does not match the `state` parameter.
+            - `access_denied`: the user rejected access in Notion.
+            - `invalid_request`: the `state` is valid but Notion did not send a `code`.
           headers:
             Location:
-              description: Frontend URL.
+              description: Frontend URL, for example `https://app.example.com?error=access_denied`.
               schema:
                 type: string
                 format: uri
