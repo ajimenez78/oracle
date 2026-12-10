@@ -5,7 +5,7 @@ fails at startup with a clear message instead of in the middle of a request.
 """
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 VALID_ENVIRONMENTS = ("development", "test", "production")
 
@@ -30,6 +30,7 @@ class Settings:
     """Settings the app needs. New settings are added here as endpoints need them."""
 
     notion_client_id: str
+    notion_client_secret: str = field(repr=False) # Hide the secret from the repr for security reasons.
     notion_redirect_uri: str
     frontend_url: str
     environment: str = "development"
@@ -46,6 +47,7 @@ class Settings:
         """Build the settings from the process environment."""
         return cls(
             notion_client_id=require_env("NOTION_CLIENT_ID"),
+            notion_client_secret=require_env("NOTION_CLIENT_SECRET"),
             notion_redirect_uri=require_env("NOTION_REDIRECT_URI"),
             frontend_url=require_env("FRONTEND_URL"),
             environment=os.environ.get("ORACLE_ENVIRONMENT", "development"),

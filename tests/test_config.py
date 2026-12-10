@@ -8,6 +8,7 @@ def required_env(monkeypatch):
     monkeypatch.setenv("NOTION_CLIENT_ID", "test_client_id")
     monkeypatch.setenv("NOTION_REDIRECT_URI", "http://localhost:5000/api/auth/notion/callback")
     monkeypatch.setenv("FRONTEND_URL", "http://localhost:3000")
+    monkeypatch.setenv("NOTION_CLIENT_SECRET", "test_client_secret")
 
 
 def test_environment_defaults_to_development(required_env, monkeypatch):
@@ -53,3 +54,10 @@ def test_missing_notion_variable_fails_at_startup(required_env, monkeypatch):
 
     with pytest.raises(ConfigError, match="NOTION_REDIRECT_URI"):
         Settings.from_env()
+
+
+def test_client_secret_is_hidden_from_repr(required_env):
+    settings = Settings.from_env()
+
+    assert "notion_client_secret" not in repr(settings)
+    assert "test-client-secret" not in repr(settings)

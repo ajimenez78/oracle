@@ -17,6 +17,7 @@ def app() -> Flask:
             notion_redirect_uri="http://localhost:5000/api/auth/notion/callback",
             environment="test",
             frontend_url="http://localhost:3000",
+            notion_client_secret="test_client_secret",
         )
     )
     app.config["TESTING"] = True
