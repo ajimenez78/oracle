@@ -1,5 +1,5 @@
 # "org" ensures this Service is used with the correct Serverless Framework Access Key.
-org: moeve
+org: movilok
 # "app" enables Serverless Framework Dashboard features and sharing them with other Services.
 app: oracle
 # "service" is the name of this project. This will also be added to your AWS resource names.
@@ -23,7 +23,8 @@ provider:
   name: aws
   runtime: python3.12
   architecture: arm64
-  profile: AdministratorAccess-891377214100
+  # No profile here: CI uses the role from GitHub OIDC. Locally, pick the
+  # profile with AWS_PROFILE (see README-SERVERLESS.md).
   region: eu-south-2
   # Uncomment to easily set up a custom domain. Read the docs for more details:
   # https://www.serverless.com/framework/docs/providers/aws/guide/domains
