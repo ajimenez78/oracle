@@ -1,9 +1,14 @@
 """Notion OAuth 2.0 flow: send the user to Notion and receive them back."""
 
+import logging
 import secrets
 from urllib.parse import urlencode
 
 from flask import Blueprint, Response, current_app, redirect, request
+
+from ..notion import NotionError, exchange_code_for_token
+
+logger = logging.getLogger(__name__)
 
 NOTION_AUTHORIZE_URL = "https://api.notion.com/v1/oauth/authorize"
 OAUTH_STATE_COOKIE = "oracle_oauth_state"
@@ -51,9 +56,14 @@ def complete_notion_auth() -> Response:
     elif not request.args.get("code"):
         response = redirect_to_frontend(settings.frontend_url, error="invalid_request")
     else:
-        # TODO 4c.2: exchange the code for a Notion token.
-        # TODO 4c.3: store the token and create the session.
-        response = redirect_to_frontend(settings.frontend_url)
+        try:
+            exchange_code_for_token(request.args["code"], settings)
+        except NotionError as error: # Not send apiError, because the web doesnt arrive from the frontend directly, it follows redirects.
+            logger.warning("Notion OAuth code exchange failed: %s", error)
+            response = redirect_to_frontend(settings.frontend_url, error="notion_error")
+        else:
+            # TODO 4c.3: store the token and create the session.
+            response = redirect_to_frontend(settings.frontend_url)
 
     response.delete_cookie(OAUTH_STATE_COOKIE)
     return response
