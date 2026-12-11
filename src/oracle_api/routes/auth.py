@@ -2,11 +2,13 @@
 
 import logging
 import secrets
+from datetime import datetime, timezone
 from urllib.parse import urlencode
 
 from flask import Blueprint, Response, current_app, redirect, request
 
 from ..notion import NotionError, exchange_code_for_token
+from ..sessions import SESSION_COOKIE, SESSION_DURATION, create_session
 
 logger = logging.getLogger(__name__)
 
@@ -57,13 +59,23 @@ def complete_notion_auth() -> Response:
         response = redirect_to_frontend(settings.frontend_url, error="invalid_request")
     else:
         try:
-            exchange_code_for_token(request.args["code"], settings)
-        except NotionError as error: # Not send apiError, because the web doesnt arrive from the frontend directly, it follows redirects.
+            token = exchange_code_for_token(request.args["code"], settings)
+        except NotionError as error:
             logger.warning("Notion OAuth code exchange failed: %s", error)
             response = redirect_to_frontend(settings.frontend_url, error="notion_error")
         else:
-            # TODO 4c.3: store the token and create the session.
+            session_id = create_session(
+                current_app.config["SESSION_STORE"], token, datetime.now(timezone.utc)
+            )
             response = redirect_to_frontend(settings.frontend_url)
+            response.set_cookie(
+                SESSION_COOKIE,
+                session_id,
+                max_age=int(SESSION_DURATION.total_seconds()),
+                httponly=True,
+                secure=request.is_secure,
+                samesite="Lax",
+            )
 
     response.delete_cookie(OAUTH_STATE_COOKIE)
     return response

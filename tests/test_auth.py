@@ -3,6 +3,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 
 from oracle_api.notion import NotionError, NotionToken
+from oracle_api.sessions import hash_session_id
 
 CALLBACK_URL = "/api/auth/notion/callback"
 
@@ -78,6 +79,21 @@ def test_callback_with_valid_state_redirects_to_frontend(client, fake_token_exch
     assert response.status_code == 302
     assert response.headers["Location"] == "http://localhost:3000"
     assert fake_token_exchange == ["some-code"]
+
+
+def test_callback_creates_a_session_and_sets_its_cookie(client, session_store, fake_token_exchange):
+    client.set_cookie("oracle_oauth_state", "expected-state")
+
+    client.get(f"{CALLBACK_URL}?code=some-code&state=expected-state")
+
+    cookie = client.get_cookie("oracle_session")
+    assert cookie is not None
+    assert cookie.http_only
+    assert cookie.same_site == "Lax"
+
+    session = session_store.get(hash_session_id(cookie.value))
+    assert session is not None
+    assert session.notion_access_token == "test-access-token"
 
 
 def test_callback_with_wrong_state_redirects_with_invalid_state(client, fake_token_exchange):

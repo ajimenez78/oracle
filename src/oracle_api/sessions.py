@@ -9,6 +9,7 @@ from typing import Protocol
 from .notion import NotionToken
 
 SESSION_DURATION = timedelta(days=7)
+SESSION_COOKIE = "oracle_session"
 
 
 @dataclass(frozen=True)
