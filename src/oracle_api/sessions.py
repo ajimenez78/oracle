@@ -1,8 +1,14 @@
 """User sessions: which Notion token belongs to each logged-in user."""
 
+import hashlib
+import secrets
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Protocol
+
+from .notion import NotionToken
+
+SESSION_DURATION = timedelta(days=7)
 
 
 @dataclass(frozen=True)
@@ -44,3 +50,22 @@ class InMemorySessionStore:
 
     def delete(self, session_hash: str) -> None:
         self._sessions.pop(session_hash, None)
+
+
+def hash_session_id(session_id: str) -> str:
+    """The store keys sessions by this hash, never by the ID the browser holds."""
+    return hashlib.sha256(session_id.encode()).hexdigest()
+
+
+def create_session(store: SessionStore, token: NotionToken, now: datetime) -> str:
+    """Save a new session for this Notion token and return its ID for the cookie."""
+    session_id = secrets.token_urlsafe(32)
+    session = Session(
+        notion_access_token=token.access_token,
+        workspace_id=token.workspace_id,
+        bot_id=token.bot_id,
+        expires_at=now + SESSION_DURATION,
+        notion_refresh_token=token.refresh_token,
+    )
+    store.save(hash_session_id(session_id), session)
+    return session_id
