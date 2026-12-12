@@ -83,6 +83,7 @@ src/oracle_api/        Backend API package
   __init__.py          App factory (create_app)
   config.py            Settings read from environment variables
   errors.py            ApiError and error handlers (contract error format)
+  notion.py            Notion API client (the only module that calls Notion)
   routes/              One blueprint per resource, under /api
 tests/                 pytest suite
 src/oracle/            Original proof of concept (read-only reference)
@@ -103,6 +104,16 @@ uv venv --python 3.12 .venv
 uv pip install --python .venv -r requirements-dev.txt
 cp .env.example .env
 ```
+
+Fill in `.env`. The app does not start if a required variable is missing:
+
+| Variable | Value |
+|---|---|
+| `ORACLE_ENVIRONMENT` | `development`, `test` or `production` |
+| `NOTION_CLIENT_ID` | OAuth client ID of the Notion integration |
+| `NOTION_CLIENT_SECRET` | OAuth client secret of the Notion integration. Never commit or share it |
+| `NOTION_REDIRECT_URI` | `http://localhost:5000/api/auth/notion/callback` (also registered in the Notion integration) |
+| `FRONTEND_URL` | Where the OAuth callback sends the user back, for example `http://localhost:3000` |
 
 Run the tests:
 

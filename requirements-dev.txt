@@ -3,3 +3,5 @@
 pytest==8.4.2
 # Lets `flask run` load variables from .env automatically.
 python-dotenv==1.1.1
+# Mocking library for HTTP requests in tests.
+responses==0.26.3
