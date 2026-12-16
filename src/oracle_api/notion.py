@@ -1,13 +1,19 @@
 """Client for the Notion API. Only this module talks to Notion."""
 
+import logging
+
 from dataclasses import dataclass, field
 
 import requests
 
 from .config import Settings
 
+logger = logging.getLogger(__name__)
 NOTION_TOKEN_URL = "https://api.notion.com/v1/oauth/token"
 NOTION_TIMEOUT_SECONDS = 10
+NOTION_API_URL = "https://api.notion.com/v1"
+NOTION_VERSION = "2026-12-01"
+NOTION_SEARCH_PAGE_SIZE = 100
 
 # Notion parent types and the parentType the contract uses for each one.
 NOTION_PARENT_TYPES = {
@@ -45,6 +51,14 @@ class NotionPage:
     last_edited_time: str
 
 
+@dataclass(frozen=True)
+class NotionPageList:
+    """One batch of pages and the cursor to ask for the next one."""
+
+    pages: list[NotionPage]
+    next_cursor: str | None
+
+
 def exchange_code_for_token(code: str, settings: Settings) -> NotionToken:
     """Exchange the OAuth code from the callback for a Notion access token."""
     try:
@@ -76,6 +90,47 @@ def exchange_code_for_token(code: str, settings: Settings) -> NotionToken:
         )
     except (ValueError, KeyError) as error:
         raise NotionError("Notion sent an unexpected OAuth token response.") from error
+
+
+def list_pages(access_token: str, cursor: str | None = None) -> NotionPageList:
+    """Return one batch of the pages the user shared with Oracle."""
+    body = {
+        "filter": {"property": "object", "value": "page"},
+        "page_size": NOTION_SEARCH_PAGE_SIZE,
+    }
+    if cursor:
+        body["start_cursor"] = cursor
+
+    try:
+        response = requests.post(
+            f"{NOTION_API_URL}/search",
+            headers={
+                "Authorization": f"Bearer {access_token}",
+                "Notion-Version": NOTION_VERSION,
+            },
+            json=body,
+            timeout=NOTION_TIMEOUT_SECONDS,
+        )
+    except requests.RequestException as error:
+        raise NotionError("Could not reach Notion to list pages.") from error
+
+    if response.status_code != 200:
+        raise NotionError(f"Notion rejected the page search with status {response.status_code}.")
+
+    try:
+        data = response.json()
+        results = data["results"]
+        next_cursor = data["next_cursor"]
+    except (ValueError, KeyError) as error:
+        raise NotionError("Notion sent an unexpected page search response.") from error
+
+    pages = []
+    for item in results:
+        try:
+            pages.append(to_notion_page(item))
+        except KeyError:
+            logger.warning("Skipped a Notion page with an unexpected shape: %s", item.get("id"))
+    return NotionPageList(pages=pages, next_cursor=next_cursor)
 
 
 def to_notion_page(item: dict) -> NotionPage:

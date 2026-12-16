@@ -6,16 +6,21 @@ import responses
 from responses import matchers
 
 from oracle_api.notion import (
+    NOTION_API_URL,
     NOTION_TOKEN_URL,
+    NOTION_VERSION,
     NotionError,
     NotionPage,
     NotionToken,
     exchange_code_for_token,
+    list_pages,
     read_parent,
     read_title,
     to_notion_page,
 )
 
+SEARCH_URL = f"{NOTION_API_URL}/search"
+SEARCH_BODY = {"filter": {"property": "object", "value": "page"}, "page_size": 100}
 
 TOKEN_RESPONSE = {
     "access_token": "test-access-token",
@@ -145,3 +150,82 @@ def test_data_source_parent_uses_the_data_source_id():
 def test_unknown_parent_type_is_an_unexpected_response():
     with pytest.raises(KeyError):
         read_parent({"type": "unknown_id", "unknown_id": "x-1"})
+
+
+def search_response(items: list[dict], next_cursor: str | None = None) -> dict:
+    """A /v1/search response as Notion returns it."""
+    return {"results": items, "next_cursor": next_cursor, "has_more": next_cursor is not None}
+
+
+@responses.activate
+def test_list_pages_sends_the_token_and_returns_the_pages():
+    responses.post(
+        SEARCH_URL,
+        json=search_response([make_page_item()], next_cursor="cursor-2"),
+        match=[
+            matchers.header_matcher(
+                {"Authorization": "Bearer test-access-token", "Notion-Version": NOTION_VERSION}
+            ),
+            matchers.json_params_matcher(SEARCH_BODY),
+        ],
+    )
+
+    page_list = list_pages("test-access-token")
+
+    assert [page.id for page in page_list.pages] == ["page-1"]
+    assert page_list.next_cursor == "cursor-2"
+
+
+@responses.activate
+def test_list_pages_sends_the_cursor_as_start_cursor():
+    responses.post(
+        SEARCH_URL,
+        json=search_response([]),
+        match=[matchers.json_params_matcher({**SEARCH_BODY, "start_cursor": "cursor-2"})],
+    )
+
+    page_list = list_pages("test-access-token", cursor="cursor-2")
+
+    assert page_list.pages == []
+    assert page_list.next_cursor is None
+
+
+@responses.activate
+def test_list_pages_fails_when_notion_rejects_it():
+    responses.post(SEARCH_URL, status=401, json={"code": "unauthorized"})
+
+    with pytest.raises(NotionError, match="401"):
+        list_pages("revoked-access-token")
+
+
+@responses.activate
+def test_list_pages_fails_when_notion_is_unreachable():
+    responses.post(SEARCH_URL, body=requests.ConnectionError("Notion is down"))
+
+    with pytest.raises(NotionError):
+        list_pages("test-access-token")
+
+
+@responses.activate
+def test_list_pages_fails_on_an_unexpected_response():
+    responses.post(SEARCH_URL, json={"unexpected": "shape"})
+
+    with pytest.raises(NotionError):
+        list_pages("test-access-token")
+
+
+@responses.activate
+def test_list_pages_skips_pages_with_an_unknown_parent():
+    responses.post(
+        SEARCH_URL,
+        json=search_response(
+            [
+                make_page_item(),
+                make_page_item(id="page-2", parent={"type": "agent_id", "agent_id": "a-1"}),
+            ]
+        ),
+    )
+
+    page_list = list_pages("test-access-token")
+
+    assert [page.id for page in page_list.pages] == ["page-1"]
