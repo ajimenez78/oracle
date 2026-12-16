@@ -7,6 +7,7 @@ from responses import matchers
 
 from oracle_api.notion import (
     NOTION_API_URL,
+    NOTION_RETRY,
     NOTION_TOKEN_URL,
     NOTION_VERSION,
     NotionError,
@@ -229,3 +230,61 @@ def test_list_pages_skips_pages_with_an_unknown_parent():
     page_list = list_pages("test-access-token")
 
     assert [page.id for page in page_list.pages] == ["page-1"]
+
+
+@responses.activate
+def test_list_pages_retries_when_notion_is_rate_limited():
+    responses.post(SEARCH_URL, status=429, headers={"Retry-After": "1"}, json={"code": "rate_limited"})
+    responses.post(SEARCH_URL, json=search_response([make_page_item()]))
+
+    page_list = list_pages("test-access-token")
+
+    assert [page.id for page in page_list.pages] == ["page-1"]
+    assert len(responses.calls) == 2
+
+
+@responses.activate
+def test_list_pages_retries_when_notion_fails_temporarily():
+    responses.post(SEARCH_URL, status=503)
+    responses.post(SEARCH_URL, json=search_response([make_page_item()]))
+
+    page_list = list_pages("test-access-token")
+
+    assert [page.id for page in page_list.pages] == ["page-1"]
+    assert len(responses.calls) == 2
+
+
+@responses.activate
+def test_list_pages_gives_up_after_three_attempts():
+    for _ in range(3):
+        responses.post(SEARCH_URL, status=500)
+
+    with pytest.raises(NotionError, match="500"):
+        list_pages("test-access-token")
+
+    assert len(responses.calls) == 3
+
+
+@responses.activate
+def test_list_pages_does_not_retry_client_errors():
+    responses.post(SEARCH_URL, status=400, json={"code": "validation_error"})
+
+    with pytest.raises(NotionError, match="400"):
+        list_pages("test-access-token")
+
+    assert len(responses.calls) == 1
+
+
+def test_long_retry_after_is_capped():
+    assert NOTION_RETRY.parse_retry_after("60") == 5
+
+
+@responses.activate
+def test_exchange_code_is_not_retried(settings):
+    responses.post(NOTION_TOKEN_URL, status=500)
+    responses.post(NOTION_TOKEN_URL, json=TOKEN_RESPONSE)
+
+    with pytest.raises(NotionError, match="500"):
+        exchange_code_for_token("test-code", settings)
+
+    assert len(responses.calls) == 1
