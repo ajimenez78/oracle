@@ -71,7 +71,8 @@ Frontend ──> API Gateway ──> AWS Lambda (Flask) ──> Notion API
 ### Open technical questions
 
 - **Moving pages in Notion.** Before building `apply` and `undo`, confirm which parent changes the Notion API supports (page to page, page to database), which `Notion-Version` is needed, and how to handle the cases it does not support.
-- **Session.** The session is kept modular so it works with an `HttpOnly` cookie or with `Authorization: Bearer <token>`. The frontend has not chosen yet.
+- **Session.** `require_session()` accepts the `oracle_session` cookie or `Authorization: Bearer <id>`. The callback only sets the cookie for now; how a Bearer client receives its ID is decided with the frontend. If the frontend runs on a different site than the API, the browser does not send the `SameSite=Lax` cookie on its requests, and Bearer is the way.
+- **Session storage.** Sessions are kept in memory until the DynamoDB store is built. It needs a table, IAM permissions for the Lambda and a table name variable, set up by the team lead.
 - **Background work.** How the analysis runs after the `202` (asynchronous Lambda invocation or a queue) is decided when that endpoint is built.
 
 ## Repository layout
@@ -81,9 +82,11 @@ openapi.yaml           API contract (OpenAPI 3.0.3)
 src/app.py             Entry point: builds the app for Lambda and `flask run`
 src/oracle_api/        Backend API package
   __init__.py          App factory (create_app)
+  authentication.py    Reads the session of the current request (require_session)
   config.py            Settings read from environment variables
   errors.py            ApiError and error handlers (contract error format)
   notion.py            Notion API client (the only module that calls Notion)
+  sessions.py          Session model and session stores
   routes/              One blueprint per resource, under /api
 tests/                 pytest suite
 src/oracle/            Original proof of concept (read-only reference)

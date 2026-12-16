@@ -1,8 +1,3 @@
-import pytest
-from flask import Flask
-
-from oracle_api.config import Settings
-from oracle_api import create_app
 import base64
 
 import pytest
@@ -13,24 +8,6 @@ from responses import matchers
 from oracle_api.notion import NOTION_TOKEN_URL, NotionError, exchange_code_for_token
 from oracle_api.notion import NotionToken
 
-@pytest.fixture
-def settings() -> Settings:
-    """Fake settings for tests. Never real credentials."""
-    return Settings(
-        notion_client_id="test_client_id",
-        notion_client_secret="test_client_secret",
-        notion_redirect_uri="http://localhost:5000/api/auth/notion/callback",
-        frontend_url="http://localhost:3000",
-        environment="test",
-    )
-
-
-@pytest.fixture
-def app(settings: Settings) -> Flask:
-    """A fresh app for each test, so tests never share state."""
-    app = create_app(settings)
-    app.config["TESTING"] = True
-    return app
 
 TOKEN_RESPONSE = {
     "access_token": "test-access-token",
