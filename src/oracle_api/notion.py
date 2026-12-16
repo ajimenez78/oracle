@@ -9,6 +9,15 @@ from .config import Settings
 NOTION_TOKEN_URL = "https://api.notion.com/v1/oauth/token"
 NOTION_TIMEOUT_SECONDS = 10
 
+# Notion parent types and the parentType the contract uses for each one.
+NOTION_PARENT_TYPES = {
+    "page_id": "page",
+    "database_id": "database",
+    "data_source_id": "dataSource",
+    "block_id": "block",
+    "workspace": "workspace",
+}
+
 
 class NotionError(Exception):
     """Notion could not complete a request: network error, timeout or error response."""
@@ -22,6 +31,18 @@ class NotionToken:
     workspace_id: str
     bot_id: str
     refresh_token: str | None = field(default=None, repr=False)
+
+
+@dataclass(frozen=True)
+class NotionPage:
+    """A Notion page, reduced to what Oracle needs."""
+
+    id: str
+    title: str
+    url: str
+    parent_type: str
+    parent_id: str | None
+    last_edited_time: str
 
 
 def exchange_code_for_token(code: str, settings: Settings) -> NotionToken:
@@ -55,3 +76,37 @@ def exchange_code_for_token(code: str, settings: Settings) -> NotionToken:
         )
     except (ValueError, KeyError) as error:
         raise NotionError("Notion sent an unexpected OAuth token response.") from error
+
+
+def to_notion_page(item: dict) -> NotionPage:
+    """Build a NotionPage from a page object of the Notion API."""
+    parent_type, parent_id = read_parent(item["parent"])
+    return NotionPage(
+        id=item["id"],
+        title=read_title(item["properties"]),
+        url=item["url"],
+        parent_type=parent_type,
+        parent_id=parent_id,
+        last_edited_time=item["last_edited_time"],
+    )
+
+
+def read_title(properties: dict) -> str:
+    """The title is the property of type "title", whatever its name, split in rich text parts."""
+    for value in properties.values():
+        if value["type"] == "title":
+            return "".join(part["plain_text"] for part in value["title"])
+    return ""
+
+
+def read_parent(parent: dict) -> tuple[str, str | None]:
+    """Return the contract parentType and the parent id, which Notion stores
+    under a key named like its type. The workspace has no id.
+
+    An unknown parent type raises KeyError, like any other unexpected response.
+    """
+    notion_type = parent["type"]
+    parent_type = NOTION_PARENT_TYPES[notion_type]
+    if parent_type == "workspace":
+        return parent_type, None
+    return parent_type, parent[notion_type]
