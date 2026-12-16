@@ -322,21 +322,30 @@ components:
 
     Page:
       type: object
-      required: [id, title, url]
+      required: [id, title, url, parentType, parentId]
       properties:
         id:
           $ref: "#/components/schemas/NotionId"
         title:
           type: string
+          description: Plain text title. Empty when the page has no title in Notion.
           example: Preparar una maratón
         url:
           type: string
           format: uri
           example: https://www.notion.so/page123
+        parentType:
+          type: string
+          enum: [page, database, dataSource, block, workspace]
+          description: |
+            What the parent of the page is. `dataSource` is a page inside a database
+            (Notion API 2025-09-03 and later). `workspace` means the page is at the
+            top level of the workspace.
+          example: page
         parentId:
           type: string
           nullable: true
-          description: Id of the parent page or database. `null` when the page is at the top level of the workspace.
+          description: Id of the parent, of the kind given by `parentType`. `null` when `parentType` is `workspace`.
           example: page-100
         lastEditedTime:
           type: string
