@@ -12,8 +12,10 @@ from oracle_api.notion import (
     NOTION_VERSION,
     NotionError,
     NotionPage,
+    NotionPageContent,
     NotionToken,
     exchange_code_for_token,
+    get_page_markdown,
     list_pages,
     read_parent,
     read_title,
@@ -288,3 +290,82 @@ def test_exchange_code_is_not_retried(settings):
         exchange_code_for_token("test-code", settings)
 
     assert len(responses.calls) == 1
+
+
+MARKDOWN_URL = f"{NOTION_API_URL}/pages/page-1/markdown"
+
+
+def markdown_response(markdown: str, truncated: bool = False) -> dict:
+    """A /v1/pages/{id}/markdown response as Notion returns it."""
+    return {
+        "object": "page_markdown",
+        "id": "page-1",
+        "markdown": markdown,
+        "truncated": truncated,
+        "unknown_block_ids": [],
+    }
+
+
+@responses.activate
+def test_get_page_markdown_sends_the_token_and_returns_the_content():
+    responses.get(
+        MARKDOWN_URL,
+        json=markdown_response("# Plan\n\nCorrer 3 días por semana."),
+        match=[
+            matchers.header_matcher(
+                {"Authorization": "Bearer test-access-token", "Notion-Version": NOTION_VERSION}
+            ),
+        ],
+    )
+
+    content = get_page_markdown("test-access-token", "page-1")
+
+    assert content == NotionPageContent(
+        page_id="page-1",
+        markdown="# Plan\n\nCorrer 3 días por semana.",
+        truncated=False,
+    )
+
+
+@responses.activate
+def test_get_page_markdown_keeps_the_truncated_flag():
+    responses.get(MARKDOWN_URL, json=markdown_response("Muy largo...", truncated=True))
+
+    content = get_page_markdown("test-access-token", "page-1")
+
+    assert content.truncated is True
+
+
+@responses.activate
+def test_get_page_markdown_retries_temporary_failures():
+    responses.get(MARKDOWN_URL, status=503)
+    responses.get(MARKDOWN_URL, json=markdown_response("Contenido"))
+
+    content = get_page_markdown("test-access-token", "page-1")
+
+    assert content.markdown == "Contenido"
+    assert len(responses.calls) == 2
+
+
+@responses.activate
+def test_get_page_markdown_fails_when_the_page_is_not_shared():
+    responses.get(MARKDOWN_URL, status=404, json={"code": "object_not_found"})
+
+    with pytest.raises(NotionError, match="404"):
+        get_page_markdown("test-access-token", "page-1")
+
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_get_page_markdown_fails_on_an_unexpected_response():
+    responses.get(MARKDOWN_URL, json={"unexpected": "shape"})
+
+    with pytest.raises(NotionError):
+        get_page_markdown("test-access-token", "page-1")
+
+
+def test_page_content_is_hidden_from_repr():
+    content = NotionPageContent(page_id="page-1", markdown="Texto privado", truncated=False)
+
+    assert "Texto privado" not in repr(content)

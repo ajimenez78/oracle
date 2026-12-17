@@ -76,6 +76,15 @@ class NotionPageList:
     next_cursor: str | None
 
 
+@dataclass(frozen=True)
+class NotionPageContent:
+    """The content of a page as Markdown. It is real user content: never log it."""
+
+    page_id: str
+    markdown: str = field(repr=False)
+    truncated: bool
+
+
 def exchange_code_for_token(code: str, settings: Settings) -> NotionToken:
     """Exchange the OAuth code from the callback for a Notion access token."""
     try:
@@ -119,6 +128,14 @@ def build_notion_session() -> requests.Session:
 notion_session = build_notion_session()
 
 
+def notion_headers(access_token: str) -> dict[str, str]:
+    """Headers every call to the Notion API needs, besides the OAuth token exchange."""
+    return {
+        "Authorization": f"Bearer {access_token}",
+        "Notion-Version": NOTION_VERSION,
+    }
+
+
 def list_pages(access_token: str, cursor: str | None = None) -> NotionPageList:
     """Return one batch of the pages the user shared with Oracle."""
     body = {
@@ -131,10 +148,7 @@ def list_pages(access_token: str, cursor: str | None = None) -> NotionPageList:
     try:
         response = notion_session.post(
             f"{NOTION_API_URL}/search",
-            headers={
-                "Authorization": f"Bearer {access_token}",
-                "Notion-Version": NOTION_VERSION,
-            },
+            headers=notion_headers(access_token),
             json=body,
             timeout=NOTION_TIMEOUT_SECONDS,
         )
@@ -158,6 +172,31 @@ def list_pages(access_token: str, cursor: str | None = None) -> NotionPageList:
         except KeyError:
             logger.warning("Skipped a Notion page with an unexpected shape: %s", item.get("id"))
     return NotionPageList(pages=pages, next_cursor=next_cursor)
+
+
+def get_page_markdown(access_token: str, page_id: str) -> NotionPageContent:
+    """Return the content of a page as Markdown (one call, no block walking)."""
+    try:
+        response = notion_session.get(
+            f"{NOTION_API_URL}/pages/{page_id}/markdown",
+            headers=notion_headers(access_token),
+            timeout=NOTION_TIMEOUT_SECONDS,
+        )
+    except requests.RequestException as error:
+        raise NotionError("Could not reach Notion to read a page.") from error
+
+    if response.status_code != 200:
+        raise NotionError(f"Notion rejected the page read with status {response.status_code}.")
+
+    try:
+        data = response.json()
+        return NotionPageContent(
+            page_id=page_id,
+            markdown=data["markdown"],
+            truncated=data["truncated"],
+        )
+    except (ValueError, KeyError) as error:
+        raise NotionError("Notion sent an unexpected page markdown response.") from error
 
 
 def to_notion_page(item: dict) -> NotionPage:
