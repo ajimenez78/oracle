@@ -6,20 +6,29 @@ from flask.testing import FlaskClient
 
 from oracle_api import create_app
 from oracle_api.config import Settings
+from oracle_api.sessions import InMemorySessionStore
 
 
 @pytest.fixture
-def app() -> Flask:
-    """A fresh app for each test, so tests never share state."""
-    app = create_app(
-        Settings(
-            notion_client_id="test_client_id",
-            notion_redirect_uri="http://localhost:5000/api/auth/notion/callback",
-            environment="test",
-            frontend_url="http://localhost:3000",
-            notion_client_secret="test_client_secret",
-        )
+def settings() -> Settings:
+    return Settings(
+        notion_client_id="test_client_id",
+        notion_client_secret="test_client_secret",
+        notion_redirect_uri="http://localhost:5000/api/auth/notion/callback",
+        frontend_url="http://localhost:3000",
+        environment="test",
     )
+
+
+@pytest.fixture
+def session_store() -> InMemorySessionStore:
+    return InMemorySessionStore()
+
+
+@pytest.fixture
+def app(settings: Settings, session_store: InMemorySessionStore) -> Flask:
+    """A fresh app for each test, so tests never share state."""
+    app = create_app(settings, session_store)
     app.config["TESTING"] = True
     return app
 
