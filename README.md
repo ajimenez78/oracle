@@ -72,6 +72,7 @@ Frontend ──> API Gateway ──> AWS Lambda (Flask) ──> Notion API
 
 - **Moving pages in Notion.** Before building `apply` and `undo`, confirm which parent changes the Notion API supports (page to page, page to database), which `Notion-Version` is needed, and how to handle the cases it does not support.
 - **Session.** `require_session()` accepts the `oracle_session` cookie or `Authorization: Bearer <id>`. The callback only sets the cookie for now; how a Bearer client receives its ID is decided with the frontend. If the frontend runs on a different site than the API, the browser does not send the `SameSite=Lax` cookie on its requests, and Bearer is the way.
+- **Revoked Notion access.** If the user removes Oracle in Notion, Notion answers 401 and `GET /api/pages` returns a `502 notion_error`. It should return `401 unauthorized` so the frontend asks the user to log in again; this comes with the Notion token refresh work.
 - **Session storage.** Sessions are kept in memory until the DynamoDB store is built. It needs a table, IAM permissions for the Lambda and a table name variable, set up by the team lead.
 - **Background work.** How the analysis runs after the `202` (asynchronous Lambda invocation or a queue) is decided when that endpoint is built.
 
