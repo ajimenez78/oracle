@@ -48,6 +48,21 @@ serverless deploy --stage <your-name>
 
 Run it with the project virtual environment deactivated: the packager calls `python3.12 -m pip`, and the uv-created `.venv` has no pip.
 
+Name personal test stages `sandbox-<your-name>`, so their tables start with `oracle-sandbox-`.
+
+### Environment variables
+
+`serverless.yml` defines all the Lambda variables. A deploy replaces the whole set, so never add one by hand in the console. The values that are not in the repository come from SSM Parameter Store and must exist before deploying a stage:
+
+| Parameter | Type |
+|---|---|
+| `/oracle/<stage>/notion-client-id` | `String` |
+| `/oracle/<stage>/notion-client-secret` | `SecureString` |
+| `/oracle/<stage>/notion-redirect-uri` | `String` |
+| `/oracle/<stage>/frontend-url` | `String` |
+
+`SESSIONS_TABLE_NAME` is the DynamoDB sessions table of the stage (`oracle-<stage>-sessions`), created by the same stack. Removing the stack keeps the table.
+
 ### Continuous deployment
 
 `.github/workflows/deploy-dev.yml` runs the tests and deploys the `dev` stage on every push to `develop`. It needs:
