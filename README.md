@@ -54,6 +54,7 @@ Frontend ──> API Gateway ──> AWS Lambda (Flask) ──> Notion API
 ```
 
 - **One Flask app behind API Gateway.** Flask handles routing inside a single Lambda function, wrapped with `serverless-wsgi`. This is already set up in [`serverless.yml`](serverless.yml) and [`src/app.py`](src/app.py).
+- **Frontend and API share a domain.** CloudFront serves the site and sends `/api/*` to API Gateway, so the browser sends the `SameSite=Lax` session cookie and the API needs no CORS. `FRONTEND_URL` and `NOTION_REDIRECT_URI` must use that domain, not the API Gateway one, or the cookies are set on the wrong site. The distribution is defined in the frontend repository (`infra/hosting.yml`).
 - **Proposals are asynchronous.** API Gateway cuts requests at 29 seconds, and analyzing several pages with an LLM can take longer. `POST /api/proposals` stores the request, answers `202 Accepted` right away and the analysis runs in the background. The frontend polls `GET /api/proposals/{id}` until it is `ready` or `failed`.
 - **AI only where it is needed.** The LLM classifies pages and explains its choices (OpenAI Structured Outputs, so the response always matches a JSON schema). Applying and undoing are plain Notion API calls, so they are predictable.
 
@@ -71,7 +72,6 @@ Frontend ──> API Gateway ──> AWS Lambda (Flask) ──> Notion API
 ### Open technical questions
 
 - **Moving pages in Notion.** Before building `apply` and `undo`, confirm which parent changes the Notion API supports (page to page, page to database), which `Notion-Version` is needed, and how to handle the cases it does not support.
-- **Session.** `require_session()` accepts the `oracle_session` cookie or `Authorization: Bearer <id>`. The callback only sets the cookie for now; how a Bearer client receives its ID is decided with the frontend. If the frontend runs on a different site than the API, the browser does not send the `SameSite=Lax` cookie on its requests, and Bearer is the way.
 - **Revoked Notion access.** If the user removes Oracle in Notion, Notion answers 401 and `GET /api/pages` returns a `502 notion_error`. It should return `401 unauthorized` so the frontend asks the user to log in again; this comes with the Notion token refresh work.
 - **Session storage.** Sessions are kept in memory until the DynamoDB store is built. It needs a table, IAM permissions for the Lambda and a table name variable, set up by the team lead.
 - **Background work.** How the analysis runs after the `202` (asynchronous Lambda invocation or a queue) is decided when that endpoint is built.
