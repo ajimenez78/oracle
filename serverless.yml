@@ -6,6 +6,9 @@ app: oracle
 service: oracle
 
 custom:
+  # Personal test stages are named sandbox-<name>, so their tables start with
+  # oracle-sandbox- (the OracleDevReader permission set relies on it).
+  sessionsTableName: ${self:service}-${sls:stage}-sessions
   wsgi:
     app: src/app.app
     # Dependencies are installed once by the built-in python requirements
@@ -26,6 +29,23 @@ provider:
   # No profile here: CI uses the role from GitHub OIDC. Locally, pick the
   # profile with AWS_PROFILE (see README-SERVERLESS.md).
   region: eu-south-2
+  # Every variable of the Lambda must be listed here: a deploy replaces the whole
+  # set, so one added by hand in the console is lost.
+  environment:
+    NOTION_CLIENT_ID: ${ssm:/oracle/${sls:stage}/notion-client-id}
+    NOTION_CLIENT_SECRET: ${ssm:/oracle/${sls:stage}/notion-client-secret}
+    NOTION_REDIRECT_URI: ${ssm:/oracle/${sls:stage}/notion-redirect-uri}
+    FRONTEND_URL: ${ssm:/oracle/${sls:stage}/frontend-url}
+    SESSIONS_TABLE_NAME: !Ref SessionsTable
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:DeleteItem
+          Resource: !GetAtt SessionsTable.Arn
   # Uncomment to easily set up a custom domain. Read the docs for more details:
   # https://www.serverless.com/framework/docs/providers/aws/guide/domains
   # domain: api.example.com
@@ -55,4 +75,26 @@ functions:
 plugins:
   - serverless-wsgi
   - serverless-offline
-  
+
+resources:
+  Resources:
+    SessionsTable:
+      Type: AWS::DynamoDB::Table
+      # Removing the stack or replacing the table keeps the data. A table from a
+      # failed first deploy is deleted, so the next deploy can create it again.
+      DeletionPolicy: RetainExceptOnCreate
+      UpdateReplacePolicy: Retain
+      Properties:
+        TableName: ${self:custom.sessionsTableName}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: sessionHash
+            AttributeType: S
+        KeySchema:
+          - AttributeName: sessionHash
+            KeyType: HASH
+        # DynamoDB deletes expired sessions by itself, but not immediately.
+        # expiresAt is a Unix timestamp in seconds.
+        TimeToLiveSpecification:
+          AttributeName: expiresAt
+          Enabled: true

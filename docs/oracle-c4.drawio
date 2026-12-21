@@ -1,6 +1,6 @@
 <mxfile host="Electron" pages="3">
   <diagram id="context" name="1. System context">
-    <mxGraphModel dx="1704" dy="1012" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="1414" dy="840" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -35,51 +35,51 @@
     </mxGraphModel>
   </diagram>
   <diagram id="containers" name="2. Containers">
-    <mxGraphModel grid="1" page="0">
+    <mxGraphModel dx="2609" dy="1313" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="title" value="&lt;b&gt;Containers: Oracle&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:12px&#39;&gt;Deployable units in AWS eu-south-2 (service oracle)&lt;/font&gt;" style="text;html=1;align=left;fontSize=20;" vertex="1" parent="1">
-          <mxGeometry x="40" y="10" width="900" height="60" as="geometry" />
+        <mxCell id="title" parent="1" style="text;html=1;align=left;fontSize=20;" value="&lt;b&gt;Containers: Oracle&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:12px&#39;&gt;Deployable units in AWS eu-south-2 (service oracle)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="60" width="900" x="40" y="10" as="geometry" />
         </mxCell>
-        <mxCell id="user" value="&lt;b&gt;Notion user&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;[Person]&lt;/font&gt;&lt;br&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;Organizes their Notion pages with the PARA method.&lt;/font&gt;" style="shape=mxgraph.c4.person2;whiteSpace=wrap;html=1;fillColor=#08427B;fontColor=#FFFFFF;strokeColor=#08427B;align=center;verticalAlign=middle;fontSize=13;" vertex="1" parent="1">
-          <mxGeometry x="560" y="80" width="240" height="180" as="geometry" />
+        <mxCell id="user" parent="1" style="shape=mxgraph.c4.person2;whiteSpace=wrap;html=1;fillColor=#08427B;fontColor=#FFFFFF;strokeColor=#08427B;align=center;verticalAlign=middle;fontSize=13;" value="&lt;b&gt;Notion user&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;[Person]&lt;/font&gt;&lt;br&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;Organizes their Notion pages with the PARA method.&lt;/font&gt;" vertex="1">
+          <mxGeometry height="180" width="240" x="560" y="80" as="geometry" />
         </mxCell>
-        <mxCell id="b" value="&lt;b&gt;Oracle&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;[Software System]&lt;/font&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;dashed=1;dashPattern=8 4;strokeColor=#666666;fontColor=#333333;align=left;verticalAlign=bottom;spacingLeft=10;spacingBottom=6;fontSize=13;" vertex="1" parent="1">
-          <mxGeometry x="80" y="300" width="1300" height="560" as="geometry" />
+        <mxCell id="b" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;dashed=1;dashPattern=8 4;strokeColor=#666666;fontColor=#333333;align=left;verticalAlign=bottom;spacingLeft=10;spacingBottom=6;fontSize=13;" value="&lt;b&gt;Oracle&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;[Software System]&lt;/font&gt;" vertex="1">
+          <mxGeometry height="560" width="1300" x="80" y="300" as="geometry" />
         </mxCell>
-        <mxCell id="web" value="&lt;b&gt;Web app&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;[Container: React 19, TypeScript, Vite]&lt;/font&gt;&lt;br&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;Select pages, review proposals, apply and undo. UI in Spanish.&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#438DD5;fontColor=#FFFFFF;strokeColor=#438DD5;align=center;verticalAlign=middle;fontSize=13;" vertex="1" parent="1">
-          <mxGeometry x="140" y="340" width="240" height="130" as="geometry" />
+        <mxCell id="web" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#438DD5;fontColor=#FFFFFF;strokeColor=#438DD5;align=center;verticalAlign=middle;fontSize=13;" value="&lt;b&gt;Web app&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;[Container: React 19, TypeScript, Vite]&lt;/font&gt;&lt;br&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;Select pages, review proposals, apply and undo. UI in Spanish.&lt;/font&gt;" vertex="1">
+          <mxGeometry height="130" width="240" x="140" y="340" as="geometry" />
         </mxCell>
-        <mxCell id="gw" value="&lt;b&gt;API Gateway&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;[Container: AWS API Gateway]&lt;/font&gt;&lt;br&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;Routes /api/* to the Lambda function.&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#438DD5;fontColor=#FFFFFF;strokeColor=#438DD5;align=center;verticalAlign=middle;fontSize=13;" vertex="1" parent="1">
-          <mxGeometry x="560" y="340" width="240" height="130" as="geometry" />
+        <mxCell id="gw" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#438DD5;fontColor=#FFFFFF;strokeColor=#438DD5;align=center;verticalAlign=middle;fontSize=13;" value="&lt;b&gt;API Gateway&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;[Container: AWS API Gateway]&lt;/font&gt;&lt;br&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;Routes /api/* to the Lambda function.&lt;/font&gt;" vertex="1">
+          <mxGeometry height="130" width="240" x="560" y="340" as="geometry" />
         </mxCell>
-        <mxCell id="api" value="&lt;b&gt;API&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;[Container: Python 3.12, Flask, AWS Lambda]&lt;/font&gt;&lt;br&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;OAuth, pages, proposals (async, polled), apply and undo.&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#438DD5;fontColor=#FFFFFF;strokeColor=#438DD5;align=center;verticalAlign=middle;fontSize=13;" vertex="1" parent="1">
-          <mxGeometry x="560" y="640" width="240" height="130" as="geometry" />
+        <mxCell id="api" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#438DD5;fontColor=#FFFFFF;strokeColor=#438DD5;align=center;verticalAlign=middle;fontSize=13;" value="&lt;b&gt;API&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;[Container: Python 3.12, Flask, AWS Lambda]&lt;/font&gt;&lt;br&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;OAuth, pages, proposals (async, polled), apply and undo.&lt;/font&gt;" vertex="1">
+          <mxGeometry height="130" width="240" x="560" y="640" as="geometry" />
         </mxCell>
-        <mxCell id="db" value="&lt;b&gt;Database&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;[Container: DynamoDB oracle-dev-*]&lt;/font&gt;&lt;br&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;Notion tokens, proposals and applied batches for undo.&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#438DD5;fontColor=#FFFFFF;strokeColor=#438DD5;align=center;verticalAlign=middle;fontSize=13;" vertex="1" parent="1">
-          <mxGeometry x="1060" y="640" width="240" height="130" as="geometry" />
+        <mxCell id="db" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#438DD5;fontColor=#FFFFFF;strokeColor=#438DD5;align=center;verticalAlign=middle;fontSize=13;" value="&lt;b&gt;Database&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;[Container: DynamoDB oracle-dev-*]&lt;/font&gt;&lt;br&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;Notion tokens, proposals and applied batches for undo.&lt;/font&gt;" vertex="1">
+          <mxGeometry height="130" width="240" x="1060" y="640" as="geometry" />
         </mxCell>
-        <mxCell id="notion" value="&lt;b&gt;Notion&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;[External System]&lt;/font&gt;&lt;br&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;Workspace pages. OAuth provider.&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#999999;fontColor=#FFFFFF;strokeColor=#999999;align=center;verticalAlign=middle;fontSize=13;" vertex="1" parent="1">
-          <mxGeometry x="140" y="960" width="240" height="130" as="geometry" />
+        <mxCell id="notion" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#999999;fontColor=#FFFFFF;strokeColor=#999999;align=center;verticalAlign=middle;fontSize=13;" value="&lt;b&gt;Notion&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;[External System]&lt;/font&gt;&lt;br&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;Workspace pages. OAuth provider.&lt;/font&gt;" vertex="1">
+          <mxGeometry height="130" width="240" x="140" y="960" as="geometry" />
         </mxCell>
-        <mxCell id="openai" value="&lt;b&gt;OpenAI&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;[External System]&lt;/font&gt;&lt;br&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;LLM classification.&lt;/font&gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#999999;fontColor=#FFFFFF;strokeColor=#999999;align=center;verticalAlign=middle;fontSize=13;" vertex="1" parent="1">
-          <mxGeometry x="620" y="960" width="240" height="130" as="geometry" />
+        <mxCell id="openai" parent="1" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#999999;fontColor=#FFFFFF;strokeColor=#999999;align=center;verticalAlign=middle;fontSize=13;" value="&lt;b&gt;OpenAI&lt;/b&gt;&lt;br&gt;&lt;font style=&#39;font-size:10px&#39;&gt;[External System]&lt;/font&gt;&lt;br&gt;&lt;br&gt;&lt;font style=&#39;font-size:11px&#39;&gt;LLM classification.&lt;/font&gt;" vertex="1">
+          <mxGeometry height="130" width="240" x="620" y="960" as="geometry" />
         </mxCell>
-        <mxCell id="e1" value="Uses&lt;br&gt;&lt;font style=&#39;font-size:9px&#39;&gt;[HTTPS]&lt;/font&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=blockThin;endFill=1;strokeColor=#707070;fontColor=#404040;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.4;entryX=0.5;entryY=0;" edge="1" parent="1" source="user" target="web">
+        <mxCell id="e1" edge="1" parent="1" source="user" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=blockThin;endFill=1;strokeColor=#707070;fontColor=#404040;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.4;entryX=0.5;entryY=0;" target="web" value="Uses&lt;br&gt;&lt;font style=&#39;font-size:9px&#39;&gt;[HTTPS]&lt;/font&gt;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="260" y="152" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e2" value="Calls API&lt;br&gt;&lt;font style=&#39;font-size:9px&#39;&gt;[JSON, HTTPS]&lt;/font&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=blockThin;endFill=1;strokeColor=#707070;fontColor=#404040;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="web" target="gw">
+        <mxCell id="e2" edge="1" parent="1" source="web" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=blockThin;endFill=1;strokeColor=#707070;fontColor=#404040;fontSize=11;labelBackgroundColor=#FFFFFF;" target="gw" value="Calls API&lt;br&gt;&lt;font style=&#39;font-size:9px&#39;&gt;[JSON, HTTPS]&lt;/font&gt;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e3" value="Invokes&lt;br&gt;&lt;font style=&#39;font-size:9px&#39;&gt;[Lambda proxy]&lt;/font&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=blockThin;endFill=1;strokeColor=#707070;fontColor=#404040;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="gw" target="api">
+        <mxCell id="e3" edge="1" parent="1" source="gw" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=blockThin;endFill=1;strokeColor=#707070;fontColor=#404040;fontSize=11;labelBackgroundColor=#FFFFFF;" target="api" value="Invokes&lt;br&gt;&lt;font style=&#39;font-size:9px&#39;&gt;[Lambda proxy]&lt;/font&gt;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e4" value="OAuth token exchange, reads and moves pages&lt;br&gt;&lt;font style=&#39;font-size:9px&#39;&gt;[Notion API]&lt;/font&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=blockThin;endFill=1;strokeColor=#707070;fontColor=#404040;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0.25;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="api" target="notion">
+        <mxCell id="e4" edge="1" parent="1" source="api" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=blockThin;endFill=1;strokeColor=#707070;fontColor=#404040;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0.25;exitY=1;entryX=0.5;entryY=0;" target="notion" value="OAuth token exchange, reads and moves pages&lt;br&gt;&lt;font style=&#39;font-size:9px&#39;&gt;[Notion API]&lt;/font&gt;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="620" y="905" />
@@ -87,13 +87,13 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e5" value="Classifies pages&lt;br&gt;&lt;font style=&#39;font-size:9px&#39;&gt;[HTTPS]&lt;/font&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=blockThin;endFill=1;strokeColor=#707070;fontColor=#404040;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0.75;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="api" target="openai">
+        <mxCell id="e5" edge="1" parent="1" source="api" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=blockThin;endFill=1;strokeColor=#707070;fontColor=#404040;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0.75;exitY=1;entryX=0.5;entryY=0;" target="openai" value="Classifies pages&lt;br&gt;&lt;font style=&#39;font-size:9px&#39;&gt;[HTTPS]&lt;/font&gt;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e6" value="Reads and writes&lt;br&gt;&lt;font style=&#39;font-size:9px&#39;&gt;[AWS SDK]&lt;/font&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=blockThin;endFill=1;strokeColor=#707070;fontColor=#404040;fontSize=11;labelBackgroundColor=#FFFFFF;" edge="1" parent="1" source="api" target="db">
+        <mxCell id="e6" edge="1" parent="1" source="api" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=blockThin;endFill=1;strokeColor=#707070;fontColor=#404040;fontSize=11;labelBackgroundColor=#FFFFFF;" target="db" value="Reads and writes&lt;br&gt;&lt;font style=&#39;font-size:9px&#39;&gt;[AWS SDK]&lt;/font&gt;">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e7" value="Authorizes Oracle&lt;br&gt;&lt;font style=&#39;font-size:9px&#39;&gt;[OAuth consent]&lt;/font&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=blockThin;endFill=1;strokeColor=#707070;fontColor=#404040;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.8;entryX=0;entryY=0.5;" edge="1" parent="1" source="user" target="notion">
+        <mxCell id="e7" edge="1" parent="1" source="user" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=blockThin;endFill=1;strokeColor=#707070;fontColor=#404040;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.8;entryX=0;entryY=0.5;" target="notion" value="Authorizes Oracle&lt;br&gt;&lt;font style=&#39;font-size:9px&#39;&gt;[OAuth consent]&lt;/font&gt;">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="10" y="224" />
