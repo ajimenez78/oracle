@@ -31,7 +31,8 @@ Oracle is an MVP SaaS (frontend + backend API) that connects to Notion and helps
 ## Product rules (binding)
 
 - **Human in the loop:** never write to Notion without an explicit user approval. Proposal endpoints are read only.
-- **Only moves:** Oracle changes a page's parent. It never edits content, renames or deletes pages.
+- **Only moves, with one exception:** Oracle changes a page's parent. It never edits content, renames or deletes pages. The only pages it creates are empty PARA root pages that are missing, each one expressly approved by the user (`POST /api/structure/pages`). Undo does not delete them.
+- **PARA structure:** the AI suggests which pages are Projects, Areas, Resources and Archives; only the user confirms them. Store the Notion page ids, never the names. Proposal destinations are the confirmed pages or their existing subpages.
 - **Undo:** before moving a page, store its original parent. Undo works per batch (`changeSetId`) and must detect conflicts (the page was moved again after the batch) instead of overwriting them.
 - **Out of scope:** chatbot, autonomous agents, automatic content generation, background sync. Do not build them.
 - **Notion API limits first:** before implementing `apply` or `undo`, check in the official Notion docs which parent changes are supported and handle unsupported cases with a clear error.
