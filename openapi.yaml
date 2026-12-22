@@ -8,9 +8,10 @@ info:
     PARA method (Projects, Areas, Resources, Archives).
 
     Rules the API enforces:
-    - Proposals are read only. Notion is changed only by `apply` and `undo`.
+    - Proposals are read only. Notion is changed only by `apply`, `undo` and `POST /structure/pages`.
     - `apply` moves only the changes the user approved, each to one of its options.
     - Before moving a page, the backend stores its original parent so the batch can be undone.
+    - The only pages Oracle creates are the empty PARA root pages the user approved. It never deletes pages.
 
     All endpoints use `application/json`, except the OAuth redirects.
 
@@ -27,6 +28,8 @@ tags:
     description: Notion OAuth 2.0 sign-in.
   - name: pages
     description: Pages the user authorized in Notion.
+  - name: structure
+    description: The pages the user uses as Projects, Areas, Resources and Archives.
   - name: proposals
     description: AI proposals to reorganize pages, and their application.
   - name: changes
@@ -153,6 +156,138 @@ paths:
         "502":
           $ref: "#/components/responses/NotionError"
 
+  /structure:
+    get:
+      tags: [structure]
+      operationId: getStructure
+      summary: Get the confirmed PARA structure
+      description: |
+        Returns the four categories and the page the user confirmed for each one.
+        Pages are stored by id and their title is read from Notion on every call, so
+        renaming a page does not break the structure.
+
+        Before anything is confirmed, the four categories are `missing` (never a `404`).
+        A confirmed page that was deleted or is no longer shared with Oracle is
+        `unavailable`: ask the user again only for that category.
+      responses:
+        "200":
+          description: The structure of the user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Structure"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "502":
+          $ref: "#/components/responses/NotionError"
+    patch:
+      tags: [structure]
+      operationId: confirmStructure
+      summary: Confirm or correct the pages of the PARA structure
+      description: |
+        Saves the page the user chose for each category in the request, replacing the
+        previous one. Categories not listed keep their page, so one category can be
+        confirmed again on its own. It never changes Notion.
+
+        The request is saved completely or not at all. It fails with `400` and code
+        `invalid_structure` when the result would have the same page in two
+        categories, or when Oracle cannot access a page.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConfirmStructureRequest"
+      responses:
+        "200":
+          description: The structure after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Structure"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "502":
+          $ref: "#/components/responses/NotionError"
+
+  /structure/detect:
+    post:
+      tags: [structure]
+      operationId: detectStructure
+      summary: Suggest which pages are the PARA structure
+      description: |
+        The AI looks at the title, hierarchy and subpages of the pages the user
+        authorized, not at exact names. The result is only a suggestion: nothing is
+        saved and Notion is not changed. Send the pages the user accepts to
+        `PATCH /structure`.
+
+        A category without a clear candidate is `not_found`. The page may exist
+        without being shared with Oracle, so offer to choose a page as well as to
+        create one.
+
+        Synchronous: it analyzes a limited number of pages to stay under the 29-second
+        API Gateway limit. `truncated` tells when some pages were left out.
+      responses:
+        "200":
+          description: One suggestion per category.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StructureSuggestion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "502":
+          description: |
+            Notion or the AI failed or did not answer. Codes: `notion_error`,
+            `analysis_failed`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: analysis_failed
+                  message: The structure could not be detected. Try again later.
+
+  /structure/pages:
+    post:
+      tags: [structure]
+      operationId: createStructurePages
+      summary: Create the missing root pages in Notion
+      description: |
+        Creates one empty page for each category in the request, with the title the
+        user approved, and adds it to the confirmed structure. Call it only after the
+        user expressly approves these pages.
+
+        The pages are created at the top level of the workspace, as private pages; the
+        user can move them in Notion later. Oracle never deletes pages, so undoing a
+        batch does not remove them.
+
+        If any category already has a `confirmed` page, nothing is created and the
+        response is `409` with code `category_already_confirmed`. Otherwise, a page that
+        fails does not stop the others: check the `status` of each result.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStructurePagesRequest"
+      responses:
+        "200":
+          description: Result of each creation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateStructurePagesResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
   /proposals:
     post:
       tags: [proposals]
@@ -162,6 +297,10 @@ paths:
         Asynchronous. The backend stores the request, answers right away and
         analyzes the pages in the background, so the request never hits the
         29-second API Gateway limit. Poll `GET /proposals/{id}` for the result.
+
+        Needs a complete PARA structure (`GET /structure`). Otherwise it answers `409`
+        with code `structure_not_confirmed`, listing the pending categories. The
+        destinations proposed are the confirmed pages or their existing subpages.
       requestBody:
         required: true
         content:
@@ -184,6 +323,19 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: |
+            The PARA structure is not complete. Code `structure_not_confirmed`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: structure_not_confirmed
+                  message: Confirm the PARA structure first.
+                  details:
+                    categories: [resources, archives]
 
   /proposals/{id}:
     parameters:
@@ -266,6 +418,9 @@ paths:
         `apply` left it. If any page was moved afterwards (for example by hand in
         Notion), nothing is undone and the response is `409` with code
         `undo_conflict`, listing the affected pages.
+
+        Root pages created with `POST /structure/pages` are not part of a batch and
+        are never deleted.
       responses:
         "200":
           description: The batch was undone.
@@ -363,6 +518,212 @@ components:
           type: string
           nullable: true
           description: Pass it as `cursor` to get the next results. `null` when there are no more.
+
+    ParaCategory:
+      type: string
+      enum: [projects, areas, resources, archives]
+
+    StructurePage:
+      type: object
+      description: A Notion page used as the root of a category, with the name the user gave it.
+      required: [id, title, url]
+      properties:
+        id:
+          $ref: "#/components/schemas/NotionId"
+        title:
+          type: string
+          example: Áreas de interés
+        url:
+          type: string
+          format: uri
+          example: https://www.notion.so/page300
+
+    Structure:
+      type: object
+      required: [complete, categories]
+      properties:
+        complete:
+          type: boolean
+          description: "`true` when the four categories are `confirmed`. Proposals need it."
+        categories:
+          type: array
+          description: Always the four categories, one item each.
+          minItems: 4
+          maxItems: 4
+          items:
+            $ref: "#/components/schemas/StructureCategory"
+      example:
+        complete: false
+        categories:
+          - category: projects
+            status: confirmed
+            page:
+              id: page-200
+              title: Proyectos
+              url: https://www.notion.so/page200
+          - category: areas
+            status: confirmed
+            page:
+              id: page-300
+              title: Áreas de interés
+              url: https://www.notion.so/page300
+          - category: resources
+            status: unavailable
+          - category: archives
+            status: missing
+
+    StructureCategory:
+      type: object
+      required: [category, status]
+      properties:
+        category:
+          $ref: "#/components/schemas/ParaCategory"
+        status:
+          type: string
+          enum: [confirmed, missing, unavailable]
+          description: |
+            - `confirmed`: the user chose a page and Oracle can access it.
+            - `missing`: the user has not chosen a page yet.
+            - `unavailable`: the chosen page was deleted or is no longer shared with Oracle.
+        page:
+          description: Present only when `status` is `confirmed`.
+          allOf:
+            - $ref: "#/components/schemas/StructurePage"
+
+    StructureSuggestion:
+      type: object
+      required: [truncated, categories]
+      properties:
+        truncated:
+          type: boolean
+          description: "`true` when the user shared more pages than the analysis can cover."
+        categories:
+          type: array
+          description: Always the four categories, one item each. A page is never suggested twice.
+          minItems: 4
+          maxItems: 4
+          items:
+            $ref: "#/components/schemas/SuggestedCategory"
+      example:
+        truncated: false
+        categories:
+          - category: projects
+            status: suggested
+            page:
+              id: page-200
+              title: Proyectos
+              url: https://www.notion.so/page200
+          - category: areas
+            status: suggested
+            page:
+              id: page-300
+              title: Áreas de interés
+              url: https://www.notion.so/page300
+          - category: resources
+            status: not_found
+          - category: archives
+            status: not_found
+
+    SuggestedCategory:
+      type: object
+      required: [category, status]
+      properties:
+        category:
+          $ref: "#/components/schemas/ParaCategory"
+        status:
+          type: string
+          enum: [suggested, not_found]
+        page:
+          description: Present only when `status` is `suggested`.
+          allOf:
+            - $ref: "#/components/schemas/StructurePage"
+
+    ConfirmStructureRequest:
+      type: object
+      required: [categories]
+      additionalProperties: false
+      properties:
+        categories:
+          type: array
+          description: The categories to save. Each one can appear only once.
+          minItems: 1
+          maxItems: 4
+          items:
+            type: object
+            required: [category, pageId]
+            additionalProperties: false
+            properties:
+              category:
+                $ref: "#/components/schemas/ParaCategory"
+              pageId:
+                $ref: "#/components/schemas/NotionId"
+      example:
+        categories:
+          - category: projects
+            pageId: page-200
+          - category: areas
+            pageId: page-300
+
+    CreateStructurePagesRequest:
+      type: object
+      required: [pages]
+      additionalProperties: false
+      properties:
+        pages:
+          type: array
+          description: The pages the user approved. Each category can appear only once.
+          minItems: 1
+          maxItems: 4
+          items:
+            type: object
+            required: [category, title]
+            additionalProperties: false
+            properties:
+              category:
+                $ref: "#/components/schemas/ParaCategory"
+              title:
+                type: string
+                description: Name of the new page. The user can edit it before approving.
+                minLength: 1
+                maxLength: 200
+      example:
+        pages:
+          - category: resources
+            title: Recursos
+          - category: archives
+            title: Archivo
+
+    CreateStructurePagesResponse:
+      type: object
+      required: [structure, results]
+      properties:
+        structure:
+          $ref: "#/components/schemas/Structure"
+        results:
+          type: array
+          description: One result per page in the request.
+          items:
+            $ref: "#/components/schemas/CreatedPageResult"
+
+    CreatedPageResult:
+      type: object
+      required: [category, status]
+      properties:
+        category:
+          $ref: "#/components/schemas/ParaCategory"
+        status:
+          type: string
+          enum: [created, failed]
+        page:
+          description: Present only when `status` is `created`.
+          allOf:
+            - $ref: "#/components/schemas/StructurePage"
+        error:
+          description: |
+            Present only when `status` is `failed`. Codes: `notion_error` and
+            `missing_permission`.
+          allOf:
+            - $ref: "#/components/schemas/ErrorDetail"
 
     CreateProposalRequest:
       type: object
@@ -576,6 +937,10 @@ components:
             - `invalid_request`: the body or a parameter is not valid.
             - `unauthorized`: missing or expired session.
             - `not_found`: the resource does not exist or belongs to another user.
+            - `invalid_structure`: a page is in two PARA categories, or Oracle cannot access it.
+            - `structure_not_confirmed`: the user has not confirmed the four PARA categories.
+            - `category_already_confirmed`: the category already has a page, so none is created.
+            - `missing_permission`: Notion does not let Oracle create pages. The user must sign in again and accept it.
             - `proposal_not_ready`: the proposal is not `ready` yet.
             - `invalid_destination`: the destination is not one of the change's options.
             - `change_already_applied`: a change was already applied.
@@ -589,6 +954,10 @@ components:
             - invalid_request
             - unauthorized
             - not_found
+            - invalid_structure
+            - structure_not_confirmed
+            - category_already_confirmed
+            - missing_permission
             - proposal_not_ready
             - invalid_destination
             - change_already_applied
@@ -609,7 +978,8 @@ components:
   responses:
     BadRequest:
       description: |
-        The request is not valid. Codes: `invalid_request`, `invalid_destination`.
+        The request is not valid. Codes: `invalid_request`, `invalid_destination`,
+        `invalid_structure`.
       content:
         application/json:
           schema:
@@ -641,7 +1011,8 @@ components:
     Conflict:
       description: |
         The resource is not in a state that allows the operation. Codes:
-        `proposal_not_ready`, `change_already_applied`, `undo_conflict`, `already_undone`.
+        `proposal_not_ready`, `change_already_applied`, `undo_conflict`, `already_undone`,
+        `category_already_confirmed`.
       content:
         application/json:
           schema:
