@@ -11,15 +11,17 @@ Why the project looks like this, and what changed from the original idea, is exp
 ## How it works
 
 1. **Connect.** The user signs in with Notion (OAuth 2.0) and chooses which pages Oracle can access.
-2. **Select.** The user picks the pages to organize (the `scope`).
-3. **Propose.** Oracle analyzes those pages in the background and proposes a PARA destination for each one. Ambiguous pages get several options, each with a short reason, plus a suggested one.
-4. **Review and apply.** The user chooses a destination for each change and approves only the ones they want. Oracle moves those pages and records where each one was before.
-5. **Undo.** The user can revert an applied batch. If a page was moved manually in Notion after the batch, Oracle reports a conflict instead of overwriting it.
+2. **Confirm the PARA structure.** Oracle suggests which pages the user already uses as Projects, Areas, Resources and Archives, whatever their names. The user confirms or corrects them, and can ask Oracle to create the ones that are missing.
+3. **Select.** The user picks the pages to organize (the `scope`).
+4. **Propose.** Oracle analyzes those pages in the background and proposes a PARA destination for each one. Ambiguous pages get several options, each with a short reason, plus a suggested one.
+5. **Review and apply.** The user chooses a destination for each change and approves only the ones they want. Oracle moves those pages and records where each one was before.
+6. **Undo.** The user can revert an applied batch. If a page was moved manually in Notion after the batch, Oracle reports a conflict instead of overwriting it.
 
 ## Product rules
 
 - **Human in the loop.** The AI only proposes. Nothing is written to Notion until the user approves it.
-- **Only moves.** Oracle changes a page's parent. It never edits content, renames or deletes pages.
+- **Only moves, with one exception.** Oracle changes a page's parent. It never edits content, renames or deletes pages. The only pages it creates are empty PARA root pages that are missing, each one expressly approved by the user. Undo does not delete them.
+- **The structure is never assumed.** The AI suggests the PARA pages; only the ones the user confirms are used as destinations, together with their existing subpages.
 - **Traceable and reversible.** Before moving a page, Oracle stores its original parent so the whole batch (`changeSetId`) can be undone.
 - **On demand.** Everything runs when the user asks. There is no background sync and no automatic change.
 
@@ -40,6 +42,10 @@ Base URL: `/api`. All endpoints use `application/json`, except the OAuth redirec
 | `GET` | `/api/auth/notion` | Redirect | Starts the Notion OAuth flow. |
 | `GET` | `/api/auth/notion/callback` | Redirect | Exchanges the OAuth code for a Notion token and creates the user session. |
 | `GET` | `/api/pages` | `200` | Lists the pages the user authorized, so the frontend can build the `scope`. |
+| `GET` | `/api/structure` | `200` | Returns the confirmed PARA structure and which categories are missing or no longer available. |
+| `PATCH` | `/api/structure` | `200` | Saves the pages the user confirmed or corrected. Does not change Notion. |
+| `POST` | `/api/structure/detect` | `200` | The AI suggests a page for each PARA category. Saves nothing. |
+| `POST` | `/api/structure/pages` | `200` | Creates in Notion the missing root pages the user approved. |
 | `POST` | `/api/proposals` | `202` | Starts an asynchronous analysis of the pages in `scope`. Returns the proposal `id` with status `processing`. |
 | `GET` | `/api/proposals/{id}` | `200` | Returns the proposal status (`processing`, `ready`, `failed`) and its changes with options. Read only. |
 | `POST` | `/api/proposals/{id}/apply` | `200` | Applies only the approved changes, each to the destination the user chose. Returns a `changeSetId`. |
@@ -71,7 +77,8 @@ Frontend ──> API Gateway ──> AWS Lambda (Flask) ──> Notion API
 
 ### Open technical questions
 
-- **Moving pages in Notion.** Before building `apply` and `undo`, confirm which parent changes the Notion API supports (page to page, page to database), which `Notion-Version` is needed, and how to handle the cases it does not support.
+- **Moving pages in Notion.** `POST /v1/pages/{id}/move` accepts a page or a data source as the new parent, not the workspace. So a page that was at the top level can be moved, but the API offers no documented way to undo that move. Decide what to do with those pages before building `apply` and `undo` ([docs](https://developers.notion.com/reference/move-page)).
+- **Creating root pages in Notion.** Checked in the [Notion docs](https://developers.notion.com/reference/post-page) on 2026-12-22: a public OAuth integration can create pages at the top level of the workspace (`parent: {"workspace": true}`), where they are private; an internal one cannot. It needs the *Insert content* capability, and Notion answers 403 without it. After changing the capabilities, [users must sign in again](https://developers.notion.com/reference/capabilities). Still to test: that Oracle can access the pages it creates, which the docs do not state.
 - **Revoked Notion access.** If the user removes Oracle in Notion, Notion answers 401 and `GET /api/pages` returns a `502 notion_error`. It should return `401 unauthorized` so the frontend asks the user to log in again; this comes with the Notion token refresh work.
 - **Session storage.** Sessions are kept in memory until the DynamoDB store is built. It needs a table, IAM permissions for the Lambda and a table name variable, set up by the team lead.
 - **Background work.** How the analysis runs after the `202` (asynchronous Lambda invocation or a queue) is decided when that endpoint is built.
@@ -141,7 +148,8 @@ Every package the Lambda code imports must be listed in `requirements.txt`. Deve
 ## Privacy
 
 - The text of the pages the user selects is sent to the AI provider (OpenAI) only to classify them.
-- The Notion integration needs to read content and to update it, because moving a page changes its parent.
+- To detect the PARA structure, the titles and hierarchy of the pages the user authorized are sent to the AI provider, but not their text.
+- The Notion integration needs to read content, to update it, because moving a page changes its parent, and to insert it, to create the missing PARA root pages.
 - Notion tokens are stored on the server and are never logged or sent to the frontend.
 
 ## History
