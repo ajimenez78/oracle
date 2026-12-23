@@ -30,6 +30,7 @@ TOKEN_RESPONSE = {
     "workspace_id": "test-workspace-id",
     "bot_id": "test-bot-id",
     "refresh_token": "test-refresh-token",
+    "owner": {"type": "user", "user": {"object": "user", "id": "test-user-id"}},
 }
 
 
@@ -56,6 +57,7 @@ def test_exchange_code_sends_credentials_and_returns_the_token(settings):
     assert token.access_token == "test-access-token"
     assert token.workspace_id == "test-workspace-id"
     assert token.bot_id == "test-bot-id"
+    assert token.notion_user_id == "test-user-id"
     assert token.refresh_token == "test-refresh-token"
 
 
@@ -83,11 +85,21 @@ def test_exchange_code_fails_on_an_unexpected_response(settings):
         exchange_code_for_token("test-code", settings)
 
 
+@responses.activate
+def test_exchange_code_fails_when_the_owner_is_not_a_user(settings):
+    owner = {"type": "workspace", "workspace": True}
+    responses.post(NOTION_TOKEN_URL, json={**TOKEN_RESPONSE, "owner": owner})
+
+    with pytest.raises(NotionError):
+        exchange_code_for_token("test-code", settings)
+
+
 def test_token_is_hidden_from_repr():
     token = NotionToken(
         access_token="test-access-token",
         workspace_id="test-workspace-id",
         bot_id="test-bot-id",
+        notion_user_id="test-user-id",
         refresh_token="test-refresh-token",
     )
 

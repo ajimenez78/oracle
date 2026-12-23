@@ -53,6 +53,7 @@ class NotionToken:
     access_token: str = field(repr=False)
     workspace_id: str
     bot_id: str
+    notion_user_id: str
     refresh_token: str | None = field(default=None, repr=False)
 
 
@@ -112,6 +113,7 @@ def exchange_code_for_token(code: str, settings: Settings) -> NotionToken:
             access_token=data["access_token"],
             workspace_id=data["workspace_id"],
             bot_id=data["bot_id"],
+            notion_user_id=data["owner"]["user"]["id"],
             refresh_token=data.get("refresh_token"),
         )
     except (ValueError, KeyError) as error:

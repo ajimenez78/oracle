@@ -19,6 +19,7 @@ def fake_token_exchange(monkeypatch):
             access_token="test-access-token",
             workspace_id="test-workspace-id",
             bot_id="test-bot-id",
+            notion_user_id="test-user-id",
         )
 
     # Patch the name where it is used (routes.auth), not where it is defined (notion).

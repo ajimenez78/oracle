@@ -18,6 +18,7 @@ def logged_in_client(client, session_store):
             notion_access_token="test-access-token",
             workspace_id="test-workspace",
             bot_id="test-bot",
+            notion_user_id="test-user-id",
             expires_at=datetime(2030, 1, 1, tzinfo=timezone.utc),
         ),
     )

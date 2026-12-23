@@ -19,6 +19,7 @@ class Session:
     notion_access_token: str = field(repr=False)
     workspace_id: str
     bot_id: str
+    notion_user_id: str
     expires_at: datetime
     notion_refresh_token: str | None = field(default=None, repr=False)
 
@@ -65,6 +66,7 @@ def create_session(store: SessionStore, token: NotionToken, now: datetime) -> st
         notion_access_token=token.access_token,
         workspace_id=token.workspace_id,
         bot_id=token.bot_id,
+        notion_user_id=token.notion_user_id,
         expires_at=now + SESSION_DURATION,
         notion_refresh_token=token.refresh_token,
     )

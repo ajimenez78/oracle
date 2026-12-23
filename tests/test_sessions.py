@@ -9,6 +9,7 @@ def make_session() -> Session:
         notion_access_token="test-access-token",
         workspace_id="test-workspace-id",
         bot_id="test-bot-id",
+        notion_user_id="test-user-id",
         expires_at=datetime(2030, 1, 1, tzinfo=timezone.utc),
         notion_refresh_token="test-refresh-token",
     )
@@ -19,6 +20,7 @@ def make_token() -> NotionToken:
         access_token="test-access-token",
         workspace_id="test-workspace",
         bot_id="test-bot",
+        notion_user_id="test-user-id",
         refresh_token="test-refresh-token",
     )
 
@@ -73,6 +75,7 @@ def test_created_session_is_stored_under_the_hash_of_its_id():
         notion_access_token="test-access-token",
         workspace_id="test-workspace",
         bot_id="test-bot",
+        notion_user_id="test-user-id",
         expires_at=datetime(2030, 1, 8, tzinfo=timezone.utc),
         notion_refresh_token="test-refresh-token",
     )
