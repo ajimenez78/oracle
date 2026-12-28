@@ -34,6 +34,7 @@ class Settings:
     notion_redirect_uri: str
     frontend_url: str
     environment: str = "development"
+    sessions_table_name: str | None = None
 
     def __post_init__(self) -> None:
         if self.environment not in VALID_ENVIRONMENTS:
@@ -51,4 +52,5 @@ class Settings:
             notion_redirect_uri=require_env("NOTION_REDIRECT_URI"),
             frontend_url=require_env("FRONTEND_URL"),
             environment=os.environ.get("ORACLE_ENVIRONMENT", "development"),
+            sessions_table_name=os.environ.get("SESSIONS_TABLE_NAME") or None,
         )

@@ -61,3 +61,21 @@ def test_client_secret_is_hidden_from_repr(required_env):
 
     assert "notion_client_secret" not in repr(settings)
     assert "test-client-secret" not in repr(settings)
+
+
+def test_sessions_table_name_is_read_from_env(required_env, monkeypatch):
+    monkeypatch.setenv("SESSIONS_TABLE_NAME", "test-sessions")
+
+    assert Settings.from_env().sessions_table_name == "test-sessions"
+
+
+def test_sessions_table_name_is_optional(required_env, monkeypatch):
+    monkeypatch.delenv("SESSIONS_TABLE_NAME", raising=False)
+
+    assert Settings.from_env().sessions_table_name is None
+
+
+def test_empty_sessions_table_name_counts_as_missing(required_env, monkeypatch):
+    monkeypatch.setenv("SESSIONS_TABLE_NAME", "")
+
+    assert Settings.from_env().sessions_table_name is None
