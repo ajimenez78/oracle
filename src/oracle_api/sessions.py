@@ -8,6 +8,7 @@ from typing import Protocol
 
 import boto3
 from botocore.config import Config
+from botocore.exceptions import BotoCoreError, ClientError
 
 from .notion import NotionToken
 
@@ -22,6 +23,10 @@ DYNAMODB_CONFIG = Config(
 )
 
 
+class SessionStoreError(Exception):
+    """The session store could not save a session."""
+
+    
 @dataclass(frozen=True)
 class Session:
     """What the server remembers about a logged-in user."""
@@ -71,17 +76,19 @@ class DynamoDbSessionStore:
         self._table = boto3.resource("dynamodb", config=DYNAMODB_CONFIG).Table(table_name)
 
     def save(self, session_hash: str, session: Session) -> None:
-        self._table.put_item(
-            Item={
-                "sessionHash": session_hash,
-                "notionAccessToken": session.notion_access_token,
-                "notionRefreshToken": session.notion_refresh_token,
-                "workspaceId": session.workspace_id,
-                "botId": session.bot_id,
-                "notionUserId": session.notion_user_id,
-                "expiresAt": int(session.expires_at.timestamp()),
-            }
-        )
+        item = {
+            "sessionHash": session_hash,
+            "notionAccessToken": session.notion_access_token,
+            "notionRefreshToken": session.notion_refresh_token,
+            "workspaceId": session.workspace_id,
+            "botId": session.bot_id,
+            "notionUserId": session.notion_user_id,
+            "expiresAt": int(session.expires_at.timestamp()),
+        }
+        try:
+            self._table.put_item(Item=item)
+        except (BotoCoreError, ClientError) as error:
+            raise SessionStoreError("Could not save the session in DynamoDB.") from error
 
     def get(self, session_hash: str) -> Session | None:
         response = self._table.get_item(Key={"sessionHash": session_hash}, ConsistentRead=True)

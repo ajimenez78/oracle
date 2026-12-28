@@ -3,7 +3,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 
 from oracle_api.notion import NotionError, NotionToken
-from oracle_api.sessions import hash_session_id
+from oracle_api.sessions import SessionStoreError, hash_session_id
 
 CALLBACK_URL = "/api/auth/notion/callback"
 
@@ -147,6 +147,22 @@ def test_callback_when_notion_fails_redirects_with_notion_error(client, monkeypa
     response = client.get(f"{CALLBACK_URL}?code=some-code&state=expected-state")
 
     assert response.headers["Location"] == "http://localhost:3000?error=notion_error"
+
+
+def test_callback_when_the_session_is_not_saved_redirects_with_internal_error(
+    client, session_store, fake_token_exchange, monkeypatch
+):
+    def failing_save(session_hash, session):
+        raise SessionStoreError("DynamoDB is down")
+
+    monkeypatch.setattr(session_store, "save", failing_save)
+    client.set_cookie("oracle_oauth_state", "expected-state")
+
+    response = client.get(f"{CALLBACK_URL}?code=some-code&state=expected-state")
+
+    assert response.status_code == 302
+    assert response.headers["Location"] == "http://localhost:3000?error=internal_error"
+    assert client.get_cookie("oracle_session") is None
 
 
 def test_callback_deletes_the_state_cookie(client, fake_token_exchange):

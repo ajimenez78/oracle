@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 from flask import Blueprint, Response, current_app, redirect, request
 
 from ..notion import NotionError, exchange_code_for_token
-from ..sessions import SESSION_COOKIE, SESSION_DURATION, create_session
+from ..sessions import SESSION_COOKIE, SESSION_DURATION, SessionStoreError, create_session
 
 logger = logging.getLogger(__name__)
 
@@ -60,13 +60,16 @@ def complete_notion_auth() -> Response:
     else:
         try:
             token = exchange_code_for_token(request.args["code"], settings)
-        except NotionError as error:
-            logger.warning("Notion OAuth code exchange failed: %s", error)
-            response = redirect_to_frontend(settings.frontend_url, error="notion_error")
-        else:
             session_id = create_session(
                 current_app.config["SESSION_STORE"], token, datetime.now(timezone.utc)
             )
+        except NotionError as error:
+            logger.warning("Notion OAuth code exchange failed: %s", error)
+            response = redirect_to_frontend(settings.frontend_url, error="notion_error")
+        except SessionStoreError:
+            logger.exception("Could not save the session after the Notion login")
+            response = redirect_to_frontend(settings.frontend_url, error="internal_error")
+        else:
             response = redirect_to_frontend(settings.frontend_url)
             response.set_cookie(
                 SESSION_COOKIE,

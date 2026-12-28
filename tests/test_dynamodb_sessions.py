@@ -4,7 +4,13 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from oracle_api.sessions import DynamoDbSessionStore, Session, create_session, hash_session_id
+from oracle_api.sessions import (
+    DynamoDbSessionStore,
+    Session,
+    SessionStoreError,
+    create_session,
+    hash_session_id,
+)
 from test_sessions import make_session, make_token
 
 TABLE_NAME = "test-sessions"
@@ -76,6 +82,15 @@ def test_deleted_session_is_gone(store):
 
 def test_deleting_an_unknown_session_does_not_fail(store):
     store.delete("missing-hash")
+
+
+def test_failed_save_raises_session_store_error(table):
+    store = DynamoDbSessionStore("missing-table")
+
+    with pytest.raises(SessionStoreError) as error:
+        store.save("test-hash", make_session())
+
+    assert "test-access-token" not in str(error.value)
 
 
 def test_expiry_is_stored_as_unix_seconds(store, table):
