@@ -5,7 +5,7 @@ from flask import Flask
 from .config import Settings
 from .errors import register_error_handlers
 from .routes import api_blueprint
-from .sessions import InMemorySessionStore, SessionStore
+from .sessions import DynamoDbSessionStore, InMemorySessionStore, SessionStore
 
 
 def create_app(
@@ -19,8 +19,9 @@ def create_app(
     """
     # static_folder=None: this is a JSON API and serves no static files.
     app = Flask(__name__, static_folder=None)
-    app.config["SETTINGS"] = settings or Settings.from_env()
-    app.config["SESSION_STORE"] = session_store or InMemorySessionStore()
+    settings = settings or Settings.from_env()
+    app.config["SETTINGS"] = settings
+    app.config["SESSION_STORE"] = session_store or build_session_store(settings)
 
     # Keep JSON keys in the order we write them (as in the contract) and
     # send non-ASCII text, such as "Maratón", as is instead of \u escapes.
@@ -30,3 +31,10 @@ def create_app(
     register_error_handlers(app)
     app.register_blueprint(api_blueprint)
     return app
+
+
+def build_session_store(settings: Settings) -> SessionStore:
+    """Use DynamoDB when there is a table, as in Lambda, and memory otherwise."""
+    if settings.sessions_table_name:
+        return DynamoDbSessionStore(settings.sessions_table_name)
+    return InMemorySessionStore()
