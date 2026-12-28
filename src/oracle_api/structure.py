@@ -1,10 +1,18 @@
 """Find which Notion pages are the PARA structure of the user."""
 
 import json
+import time
 
-from .notion import NotionPage
+from .config import Settings
+from .llm import ask_openai
+from .notion import NotionPage, list_pages
 
 PARA_CATEGORIES = ("projects", "areas", "resources", "archives")
+
+# At most 500 pages (100 per batch), and no new batch after 5 seconds: the AI needs the rest
+# of the 29-second API Gateway limit.
+MAX_PAGE_BATCHES = 5
+MAX_COLLECT_SECONDS = 5
 
 STRUCTURE_PROMPT = """You find the PARA structure in a user's Notion pages. PARA has four categories:
 - projects: short-term efforts with a goal and an end date.
@@ -68,3 +76,25 @@ def read_suggested_pages(
         repeated = numbers.count(number) > 1
         suggested[category] = pages[number - 1] if exists and not repeated else None
     return suggested
+
+
+def collect_pages(access_token: str) -> tuple[list[NotionPage], bool]:
+    """The pages the user shared, and whether some were left out by the limits."""
+    start = time.monotonic()
+    pages = []
+    cursor = None
+    for _ in range(MAX_PAGE_BATCHES):
+        batch = list_pages(access_token, cursor)
+        pages.extend(batch.pages)
+        cursor = batch.next_cursor
+        if cursor is None or time.monotonic() - start > MAX_COLLECT_SECONDS:
+            break
+    return pages, cursor is not None
+
+
+def suggest_structure(pages: list[NotionPage], settings: Settings) -> dict[str, NotionPage | None]:
+    """Ask the AI which page is the root of each category, or None when it is not clear."""
+    if not pages:
+        return dict.fromkeys(PARA_CATEGORIES)
+    answer = ask_openai(build_structure_messages(pages), STRUCTURE_SCHEMA, settings)
+    return read_suggested_pages(answer, pages)
