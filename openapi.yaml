@@ -118,6 +118,7 @@ paths:
             - `access_denied`: the user rejected access in Notion.
             - `invalid_request`: the `state` is valid but Notion did not send a `code`.
             - `notion_error`: Notion could not exchange the code for a token. The user can try again.
+            - `internal_error`: Oracle could not save the session. The user can try again.
           headers:
             Location:
               description: Frontend URL, for example `https://app.example.com?error=access_denied`.

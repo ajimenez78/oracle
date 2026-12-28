@@ -56,7 +56,7 @@ Base URL: `/api`. All endpoints use `application/json`, except the OAuth redirec
 ```
 Frontend ──> API Gateway ──> AWS Lambda (Flask) ──> Notion API
                                    │           └──> OpenAI API
-                                   └──> Persistence (DynamoDB, planned)
+                                   └──> Persistence (DynamoDB)
 ```
 
 - **One Flask app behind API Gateway.** Flask handles routing inside a single Lambda function, wrapped with `serverless-wsgi`. This is already set up in [`serverless.yml`](serverless.yml) and [`src/app.py`](src/app.py).
@@ -73,14 +73,13 @@ Frontend ──> API Gateway ──> AWS Lambda (Flask) ──> Notion API
 | Hosting | AWS Lambda (arm64) behind API Gateway, deployed with Serverless Framework v4 |
 | Notion | Official REST API, OAuth 2.0 public integration |
 | AI | OpenAI API with Structured Outputs |
-| Persistence | DynamoDB (planned) |
+| Persistence | DynamoDB: sessions today; the PARA structure and change batches are planned |
 
 ### Open technical questions
 
 - **Moving pages in Notion.** `POST /v1/pages/{id}/move` accepts a page or a data source as the new parent, not the workspace. So a page that was at the top level can be moved, but the API offers no documented way to undo that move. Decide what to do with those pages before building `apply` and `undo` ([docs](https://developers.notion.com/reference/move-page)).
 - **Creating root pages in Notion.** Checked in the [Notion docs](https://developers.notion.com/reference/post-page) on 2026-12-22: a public OAuth integration can create pages at the top level of the workspace (`parent: {"workspace": true}`), where they are private; an internal one cannot. It needs the *Insert content* capability, and Notion answers 403 without it. After changing the capabilities, [users must sign in again](https://developers.notion.com/reference/capabilities). Still to test: that Oracle can access the pages it creates, which the docs do not state.
 - **Revoked Notion access.** If the user removes Oracle in Notion, Notion answers 401 and `GET /api/pages` returns a `502 notion_error`. It should return `401 unauthorized` so the frontend asks the user to log in again; this comes with the Notion token refresh work.
-- **Session storage.** Sessions are kept in memory until the DynamoDB store is built. It needs a table, IAM permissions for the Lambda and a table name variable, set up by the team lead.
 - **Background work.** How the analysis runs after the `202` (asynchronous Lambda invocation or a queue) is decided when that endpoint is built.
 
 ## Repository layout
@@ -144,6 +143,24 @@ In VS Code, the **Oracle API (Flask)** and **Oracle tests (pytest)** launch conf
 To run the API through the Lambda handler with an emulated API Gateway (`serverless offline start`), and to deploy it, see [`README-SERVERLESS.md`](README-SERVERLESS.md).
 
 Every package the Lambda code imports must be listed in `requirements.txt`. Development-only packages go in `requirements-dev.txt`. `pyproject.toml` and `uv.lock` are not used for the Lambda package.
+
+### Sessions in DynamoDB Local (optional)
+
+Without `SESSIONS_TABLE_NAME`, sessions are kept in memory and lost on restart. To run the same store as in AWS, start DynamoDB Local (it needs Docker) and create the table:
+
+```bash
+docker run --rm -d --name oracle-dynamodb -p 8000:8000 amazon/dynamodb-local
+
+aws dynamodb create-table \
+  --profile local \
+  --endpoint-url http://localhost:8000 \
+  --table-name oracle-local-sessions \
+  --billing-mode PAY_PER_REQUEST \
+  --attribute-definitions AttributeName=sessionHash,AttributeType=S \
+  --key-schema AttributeName=sessionHash,KeyType=HASH
+```
+
+`local` is an AWS CLI profile with made-up keys and a region (`aws configure --profile local`). Then uncomment the DynamoDB variables in `.env`. The table disappears when the container stops.
 
 ## Privacy
 

@@ -29,6 +29,7 @@ def save_session(store, expires_at: datetime) -> None:
             notion_access_token="test-access-token",
             workspace_id="test-workspace",
             bot_id="test-bot",
+            notion_user_id="test-user-id",
             expires_at=expires_at,
         ),
     )
