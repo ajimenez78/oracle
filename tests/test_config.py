@@ -4,11 +4,12 @@ from oracle_api.config import ConfigError, Settings, require_env
 
 @pytest.fixture
 def required_env(monkeypatch):
-    """Set the required Notion variables, so tests can focus on one setting at the time"""
+    """Set the required variables, so tests can focus on one setting at the time"""
     monkeypatch.setenv("NOTION_CLIENT_ID", "test_client_id")
     monkeypatch.setenv("NOTION_REDIRECT_URI", "http://localhost:5000/api/auth/notion/callback")
     monkeypatch.setenv("FRONTEND_URL", "http://localhost:3000")
     monkeypatch.setenv("NOTION_CLIENT_SECRET", "test_client_secret")
+    monkeypatch.setenv("OPENAI_API_KEY", "test_openai_key")
 
 
 def test_environment_defaults_to_development(required_env, monkeypatch):
@@ -79,3 +80,26 @@ def test_empty_sessions_table_name_counts_as_missing(required_env, monkeypatch):
     monkeypatch.setenv("SESSIONS_TABLE_NAME", "")
 
     assert Settings.from_env().sessions_table_name is None
+
+
+def test_missing_openai_key_fails_at_startup(required_env, monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY")
+
+    with pytest.raises(ConfigError, match="OPENAI_API_KEY"):
+        Settings.from_env()
+
+
+def test_openai_key_is_hidden_from_repr(required_env):
+    assert "test_openai_key" not in repr(Settings.from_env())
+
+
+def test_openai_model_has_a_default(required_env, monkeypatch):
+    monkeypatch.delenv("OPENAI_MODEL", raising=False)
+
+    assert Settings.from_env().openai_model == "gpt-6-luna"
+
+
+def test_openai_model_is_read_from_env(required_env, monkeypatch):
+    monkeypatch.setenv("OPENAI_MODEL", "test-model")
+
+    assert Settings.from_env().openai_model == "test-model"

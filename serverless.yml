@@ -21,11 +21,19 @@ custom:
     fileName: requirements.txt
     useUv: false
     usePoetry: false
+    # The Lambda is arm64 and the CI runner is x86: ask for the arm64 packages.
+    pipCmdExtraArgs:
+      - '--platform=manylinux2014_aarch64'
+      - '--platform=manylinux_2_28_aarch64'
+      - '--python-version=3.12'
+      - '--only-binary=:all:'
 
 provider:
   name: aws
   runtime: python3.12
   architecture: arm64
+  # Just under the 29-second API Gateway limit. The default is 6 seconds.
+  timeout: 28
   # No profile here: CI uses the role from GitHub OIDC. Locally, pick the
   # profile with AWS_PROFILE (see README-SERVERLESS.md).
   region: eu-south-2
@@ -36,6 +44,7 @@ provider:
     NOTION_CLIENT_SECRET: ${ssm:/oracle/${sls:stage}/notion-client-secret}
     NOTION_REDIRECT_URI: ${ssm:/oracle/${sls:stage}/notion-redirect-uri}
     FRONTEND_URL: ${ssm:/oracle/${sls:stage}/frontend-url}
+    OPENAI_API_KEY: ${ssm:/oracle/${sls:stage}/openai-api-key}
     SESSIONS_TABLE_NAME: !Ref SessionsTable
   iam:
     role:

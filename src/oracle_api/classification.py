@@ -1,4 +1,4 @@
-"""Ask the LLM where a page belongs in PARA. Only this module talks to OpenAI."""
+"""Build the question that asks the AI where a page belongs in PARA."""
 
 from dataclasses import dataclass, field
 
