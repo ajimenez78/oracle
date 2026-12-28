@@ -3,13 +3,23 @@
 import hashlib
 import secrets
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Protocol
+
+import boto3
+from botocore.config import Config
 
 from .notion import NotionToken
 
 SESSION_DURATION = timedelta(days=7)
 SESSION_COOKIE = "oracle_session"
+
+# Two short attempts, so DynamoDB leaves time for Notion within the 29-second API Gateway limit.
+DYNAMODB_CONFIG = Config(
+    connect_timeout=1,
+    read_timeout=2,
+    retries={"total_max_attempts": 2, "mode": "standard"},
+)
 
 
 @dataclass(frozen=True)
@@ -52,6 +62,44 @@ class InMemorySessionStore:
 
     def delete(self, session_hash: str) -> None:
         self._sessions.pop(session_hash, None)
+
+
+class DynamoDbSessionStore:
+    """Keeps sessions in a DynamoDB table, shared by every Lambda instance."""
+
+    def __init__(self, table_name: str) -> None:
+        self._table = boto3.resource("dynamodb", config=DYNAMODB_CONFIG).Table(table_name)
+
+    def save(self, session_hash: str, session: Session) -> None:
+        self._table.put_item(
+            Item={
+                "sessionHash": session_hash,
+                "notionAccessToken": session.notion_access_token,
+                "notionRefreshToken": session.notion_refresh_token,
+                "workspaceId": session.workspace_id,
+                "botId": session.bot_id,
+                "notionUserId": session.notion_user_id,
+                "expiresAt": int(session.expires_at.timestamp()),
+            }
+        )
+
+    def get(self, session_hash: str) -> Session | None:
+        response = self._table.get_item(Key={"sessionHash": session_hash}, ConsistentRead=True)
+        item = response.get("Item")
+        if item is None:
+            return None
+        return Session(
+            notion_access_token=item["notionAccessToken"],
+            workspace_id=item["workspaceId"],
+            bot_id=item["botId"],
+            notion_user_id=item["notionUserId"],
+                      # DynamoDB returns numbers as Decimal.
+            expires_at=datetime.fromtimestamp(int(item["expiresAt"]), tz=timezone.utc),
+            notion_refresh_token=item["notionRefreshToken"],
+        )
+
+    def delete(self, session_hash: str) -> None:
+        self._table.delete_item(Key={"sessionHash": session_hash})
 
 
 def hash_session_id(session_id: str) -> str:
