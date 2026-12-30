@@ -176,6 +176,29 @@ def list_pages(access_token: str, cursor: str | None = None) -> NotionPageList:
     return NotionPageList(pages=pages, next_cursor=next_cursor)
 
 
+def get_page(access_token: str, page_id: str) -> NotionPage | None:
+    """Return a page, or None when it was deleted or is not shared with Oracle."""
+    try:
+        response = notion_session.get(
+            f"{NOTION_API_URL}/pages/{page_id}",
+            headers=notion_headers(access_token),
+            timeout=NOTION_TIMEOUT_SECONDS,
+        )
+    except requests.RequestException as error:
+        raise NotionError("Could not reach Notion to get a page.") from error
+
+    if response.status_code == 404:
+        return None
+    if response.status_code != 200:
+        raise NotionError(f"Notion rejected the page request with status {response.status_code}.")
+
+    try:
+        data = response.json()
+        return None if data["in_trash"] else to_notion_page(data)
+    except (ValueError, KeyError) as error:
+        raise NotionError("Notion sent an unexpected page response.") from error
+
+
 def get_page_markdown(access_token: str, page_id: str) -> NotionPageContent:
     """Return the content of a page as Markdown (one call, no block walking)."""
     try:
