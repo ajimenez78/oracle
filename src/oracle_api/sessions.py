@@ -6,21 +6,13 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Protocol
 
-import boto3
-from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
+from .dynamodb import open_table
 from .notion import NotionToken
 
 SESSION_DURATION = timedelta(days=7)
 SESSION_COOKIE = "oracle_session"
-
-# Two short attempts, so DynamoDB leaves time for Notion within the 29-second API Gateway limit.
-DYNAMODB_CONFIG = Config(
-    connect_timeout=1,
-    read_timeout=2,
-    retries={"total_max_attempts": 2, "mode": "standard"},
-)
 
 
 class SessionStoreError(Exception):
@@ -73,7 +65,7 @@ class DynamoDbSessionStore:
     """Keeps sessions in a DynamoDB table, shared by every Lambda instance."""
 
     def __init__(self, table_name: str) -> None:
-        self._table = boto3.resource("dynamodb", config=DYNAMODB_CONFIG).Table(table_name)
+        self._table = open_table(table_name)
 
     def save(self, session_hash: str, session: Session) -> None:
         item = {
