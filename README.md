@@ -73,7 +73,7 @@ Frontend ──> API Gateway ──> AWS Lambda (Flask) ──> Notion API
 | Hosting | AWS Lambda (arm64) behind API Gateway, deployed with Serverless Framework v4 |
 | Notion | Official REST API, OAuth 2.0 public integration |
 | AI | OpenAI API with Structured Outputs |
-| Persistence | DynamoDB: sessions today; the PARA structure and change batches are planned |
+| Persistence | DynamoDB: sessions and the PARA structure; proposals and change batches are planned |
 
 ### Open technical questions
 
@@ -91,11 +91,13 @@ src/oracle_api/        Backend API package
   __init__.py          App factory (create_app)
   authentication.py    Reads the session of the current request (require_session)
   config.py            Settings read from environment variables
+  dynamodb.py          Access to DynamoDB, shared by the stores
   errors.py            ApiError and error handlers (contract error format)
   llm.py               OpenAI API client (the only module that calls OpenAI)
   notion.py            Notion API client (the only module that calls Notion)
   sessions.py          Session model and session stores
   structure.py         Finds the pages of the PARA structure
+  structure_store.py   Stores of the confirmed PARA structure
   routes/              One blueprint per resource, under /api
 tests/                 pytest suite
 src/oracle/            Original proof of concept (read-only reference)
@@ -146,9 +148,9 @@ To run the API through the Lambda handler with an emulated API Gateway (`serverl
 
 Every package the Lambda code imports must be listed in `requirements.txt`. Development-only packages go in `requirements-dev.txt`. `pyproject.toml` and `uv.lock` are not used for the Lambda package.
 
-### Sessions in DynamoDB Local (optional)
+### DynamoDB Local (optional)
 
-Without `SESSIONS_TABLE_NAME`, sessions are kept in memory and lost on restart. To run the same store as in AWS, start DynamoDB Local (it needs Docker) and create the table:
+Without `SESSIONS_TABLE_NAME` and `STRUCTURES_TABLE_NAME`, sessions and PARA structures are kept in memory and lost on restart. To run the same stores as in AWS, start DynamoDB Local (it needs Docker) and create the tables:
 
 ```bash
 docker run --rm -d --name oracle-dynamodb -p 8000:8000 amazon/dynamodb-local
@@ -160,9 +162,17 @@ aws dynamodb create-table \
   --billing-mode PAY_PER_REQUEST \
   --attribute-definitions AttributeName=sessionHash,AttributeType=S \
   --key-schema AttributeName=sessionHash,KeyType=HASH
+
+aws dynamodb create-table \
+  --profile local \
+  --endpoint-url http://localhost:8000 \
+  --table-name oracle-local-structures \
+  --billing-mode PAY_PER_REQUEST \
+  --attribute-definitions AttributeName=workspaceId,AttributeType=S AttributeName=notionUserId,AttributeType=S \
+  --key-schema AttributeName=workspaceId,KeyType=HASH AttributeName=notionUserId,KeyType=RANGE
 ```
 
-`local` is an AWS CLI profile with made-up keys and a region (`aws configure --profile local`). Then uncomment the DynamoDB variables in `.env`. The table disappears when the container stops.
+`local` is an AWS CLI profile with made-up keys and a region (`aws configure --profile local`). Then uncomment the DynamoDB variables in `.env`. The tables disappear when the container stops.
 
 ## Privacy
 
