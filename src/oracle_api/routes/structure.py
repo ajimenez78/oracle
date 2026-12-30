@@ -5,7 +5,6 @@ import uuid
 
 from flask import Blueprint, current_app, request
 
-from oracle_api.routes.pages import page_to_json
 
 from ..authentication import require_session
 from ..errors import ApiError

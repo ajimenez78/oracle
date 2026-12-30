@@ -51,3 +51,4 @@ class DynamoDbStructureStore:
         )
         item = response.get("Item")
         return item["pageIds"] if item else {}
+    
