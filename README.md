@@ -92,8 +92,10 @@ src/oracle_api/        Backend API package
   authentication.py    Reads the session of the current request (require_session)
   config.py            Settings read from environment variables
   errors.py            ApiError and error handlers (contract error format)
+  llm.py               OpenAI API client (the only module that calls OpenAI)
   notion.py            Notion API client (the only module that calls Notion)
   sessions.py          Session model and session stores
+  structure.py         Finds the pages of the PARA structure
   routes/              One blueprint per resource, under /api
 tests/                 pytest suite
 src/oracle/            Original proof of concept (read-only reference)

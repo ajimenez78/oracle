@@ -16,6 +16,7 @@ def settings() -> Settings:
         notion_client_secret="test_client_secret",
         notion_redirect_uri="http://localhost:5000/api/auth/notion/callback",
         frontend_url="http://localhost:3000",
+        openai_api_key="test_openai_key",
         environment="test",
     )
 

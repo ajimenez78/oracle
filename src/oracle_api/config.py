@@ -8,6 +8,7 @@ import os
 from dataclasses import dataclass, field
 
 VALID_ENVIRONMENTS = ("development", "test", "production")
+DEFAULT_OPENAI_MODEL = "gpt-6-luna"  # The model used for the AI assistant. Change this to use a different model.
 
 
 class ConfigError(RuntimeError):
@@ -33,6 +34,8 @@ class Settings:
     notion_client_secret: str = field(repr=False) # Hide the secret from the repr for security reasons.
     notion_redirect_uri: str
     frontend_url: str
+    openai_api_key: str = field(repr=False)  # Hide the API key from the repr for security reasons.
+    openai_model: str = DEFAULT_OPENAI_MODEL
     environment: str = "development"
     sessions_table_name: str | None = None
 
@@ -51,6 +54,8 @@ class Settings:
             notion_client_secret=require_env("NOTION_CLIENT_SECRET"),
             notion_redirect_uri=require_env("NOTION_REDIRECT_URI"),
             frontend_url=require_env("FRONTEND_URL"),
+            openai_api_key=require_env("OPENAI_API_KEY"),
+            openai_model=os.environ.get("OPENAI_MODEL") or DEFAULT_OPENAI_MODEL,
             environment=os.environ.get("ORACLE_ENVIRONMENT", "development"),
             sessions_table_name=os.environ.get("SESSIONS_TABLE_NAME") or None,
         )
