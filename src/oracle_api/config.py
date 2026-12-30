@@ -38,6 +38,7 @@ class Settings:
     openai_model: str = DEFAULT_OPENAI_MODEL
     environment: str = "development"
     sessions_table_name: str | None = None
+    structures_table_name: str | None = None
 
     def __post_init__(self) -> None:
         if self.environment not in VALID_ENVIRONMENTS:
@@ -58,4 +59,5 @@ class Settings:
             openai_model=os.environ.get("OPENAI_MODEL") or DEFAULT_OPENAI_MODEL,
             environment=os.environ.get("ORACLE_ENVIRONMENT", "development"),
             sessions_table_name=os.environ.get("SESSIONS_TABLE_NAME") or None,
+            structures_table_name=os.environ.get("STRUCTURES_TABLE_NAME") or None,
         )

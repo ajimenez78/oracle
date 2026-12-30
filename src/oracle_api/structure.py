@@ -2,10 +2,11 @@
 
 import json
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from .config import Settings
 from .llm import ask_openai
-from .notion import NotionPage, list_pages
+from .notion import NotionPage, get_page, list_pages
 
 PARA_CATEGORIES = ("projects", "areas", "resources", "archives")
 
@@ -98,3 +99,12 @@ def suggest_structure(pages: list[NotionPage], settings: Settings) -> dict[str, 
         return dict.fromkeys(PARA_CATEGORIES)
     answer = ask_openai(build_structure_messages(pages), STRUCTURE_SCHEMA, settings)
     return read_suggested_pages(answer, pages)
+
+
+def get_structure_pages(access_token: str, page_ids: dict[str, str]) -> dict[str, NotionPage | None]:
+    """The current page of each saved category, or None when Oracle cannot access it."""
+    # In parallel: one slow page must not add its time to the others.
+    with ThreadPoolExecutor(max_workers=len(PARA_CATEGORIES)) as executor:
+        pages = executor.map(lambda page_id: get_page(access_token, page_id), page_ids.values())
+        return dict(zip(page_ids, pages))
+    

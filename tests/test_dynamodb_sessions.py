@@ -2,7 +2,6 @@ from datetime import datetime, timezone
 
 import boto3
 import pytest
-from moto import mock_aws
 
 from oracle_api.sessions import (
     DynamoDbSessionStore,
@@ -17,21 +16,14 @@ TABLE_NAME = "test-sessions"
 
 
 @pytest.fixture
-def table(monkeypatch):
+def table(fake_aws):
     """A fake DynamoDB table with the same key as the one in serverless.yml."""
-    monkeypatch.setenv("AWS_DEFAULT_REGION", "eu-south-2")
-    # A developer's own AWS settings must never reach the tests.
-    monkeypatch.delenv("AWS_PROFILE", raising=False)
-    monkeypatch.delenv("AWS_ENDPOINT_URL", raising=False)
-    monkeypatch.delenv("AWS_ENDPOINT_URL_DYNAMODB", raising=False)
-
-    with mock_aws():
-        yield boto3.resource("dynamodb").create_table(
-            TableName=TABLE_NAME,
-            BillingMode="PAY_PER_REQUEST",
-            AttributeDefinitions=[{"AttributeName": "sessionHash", "AttributeType": "S"}],
-            KeySchema=[{"AttributeName": "sessionHash", "KeyType": "HASH"}],
-        )
+    return boto3.resource("dynamodb").create_table(
+        TableName=TABLE_NAME,
+        BillingMode="PAY_PER_REQUEST",
+        AttributeDefinitions=[{"AttributeName": "sessionHash", "AttributeType": "S"}],
+        KeySchema=[{"AttributeName": "sessionHash", "KeyType": "HASH"}],
+    )
 
 
 @pytest.fixture

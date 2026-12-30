@@ -1,16 +1,12 @@
-from datetime import datetime, timezone
-
 import pytest
 
 from oracle_api import structure
 from oracle_api.llm import AnalysisError
 from oracle_api.notion import NotionError, NotionPageList
-from oracle_api.sessions import Session, hash_session_id
 from oracle_api.structure import MAX_PAGE_BATCHES, collect_pages
 from test_structure import PAGES, make_answer
 
 DETECT_URL = "/api/structure/detect"
-SESSION_ID = "test-session-id"
 
 
 @pytest.fixture
@@ -39,22 +35,6 @@ def fake_ask_openai(monkeypatch):
 
     monkeypatch.setattr("oracle_api.structure.ask_openai", fake)
     return answers, received_messages
-
-
-@pytest.fixture
-def logged_in_client(client, session_store):
-    session_store.save(
-        hash_session_id(SESSION_ID),
-        Session(
-            notion_access_token="test-access-token",
-            workspace_id="test-workspace",
-            bot_id="test-bot",
-            notion_user_id="test-user-id",
-            expires_at=datetime(2030, 1, 1, tzinfo=timezone.utc),
-        ),
-    )
-    client.set_cookie("oracle_session", SESSION_ID)
-    return client
 
 
 # --- collect_pages ---

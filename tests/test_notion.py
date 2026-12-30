@@ -15,6 +15,7 @@ from oracle_api.notion import (
     NotionPageContent,
     NotionToken,
     exchange_code_for_token,
+    get_page,
     get_page_markdown,
     list_pages,
     read_parent,
@@ -381,3 +382,63 @@ def test_page_content_is_hidden_from_repr():
     content = NotionPageContent(page_id="page-1", markdown="Texto privado", truncated=False)
 
     assert "Texto privado" not in repr(content)
+
+
+PAGE_URL = f"{NOTION_API_URL}/pages/page-1"
+
+
+@responses.activate
+def test_get_page_sends_the_token_and_returns_the_page():
+    responses.get(
+        PAGE_URL,
+        json=make_page_item(in_trash=False),
+        match=[
+            matchers.header_matcher(
+                {"Authorization": "Bearer test-access-token", "Notion-Version": NOTION_VERSION}
+            ),
+        ],
+    )
+
+    page = get_page("test-access-token", "page-1")
+
+    assert page == to_notion_page(make_page_item())
+
+
+@responses.activate
+def test_get_page_returns_none_when_it_is_missing_or_not_shared():
+    responses.get(PAGE_URL, status=404, json={"code": "object_not_found"})
+
+    assert get_page("test-access-token", "page-1") is None
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_get_page_returns_none_when_it_is_in_the_trash():
+    responses.get(PAGE_URL, json=make_page_item(in_trash=True))
+
+    assert get_page("test-access-token", "page-1") is None
+
+
+@responses.activate
+def test_get_page_fails_when_notion_rejects_it():
+    """A failure is not a missing page: the user must not confirm the category again."""
+    responses.get(PAGE_URL, status=403)
+
+    with pytest.raises(NotionError, match="403"):
+        get_page("test-access-token", "page-1")
+
+
+@responses.activate
+def test_get_page_fails_when_notion_is_unreachable():
+    responses.get(PAGE_URL, body=requests.ConnectionError("Notion is down"))
+
+    with pytest.raises(NotionError):
+        get_page("test-access-token", "page-1")
+
+
+@responses.activate
+def test_get_page_fails_on_an_unexpected_response():
+    responses.get(PAGE_URL, json={"unexpected": "shape"})
+
+    with pytest.raises(NotionError):
+        get_page("test-access-token", "page-1")

@@ -192,7 +192,8 @@ paths:
 
         The request is saved completely or not at all. It fails with `400` and code
         `invalid_structure` when the result would have the same page in two
-        categories, or when Oracle cannot access a page.
+        categories, or when Oracle cannot access a page (`details.categories` lists
+        the categories of those pages).
       requestBody:
         required: true
         content:
@@ -473,7 +474,7 @@ components:
 
     NotionId:
       type: string
-      description: Id of a Notion page.
+      description: Id of a Notion page, a UUID with or without hyphens. The examples use shorter ids.
       example: page-123
 
     Page:

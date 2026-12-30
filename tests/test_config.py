@@ -103,3 +103,15 @@ def test_openai_model_is_read_from_env(required_env, monkeypatch):
     monkeypatch.setenv("OPENAI_MODEL", "test-model")
 
     assert Settings.from_env().openai_model == "test-model"
+
+
+def test_structures_table_name_is_read_from_env(required_env, monkeypatch):
+    monkeypatch.setenv("STRUCTURES_TABLE_NAME", "test-structures")
+
+    assert Settings.from_env().structures_table_name == "test-structures"
+
+
+def test_structures_table_name_is_optional(required_env, monkeypatch):
+    monkeypatch.delenv("STRUCTURES_TABLE_NAME", raising=False)
+
+    assert Settings.from_env().structures_table_name is None

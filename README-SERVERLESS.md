@@ -64,7 +64,7 @@ Name personal test stages `sandbox-<your-name>`, so their tables start with `ora
 
 In dev, `notion-redirect-uri` and `frontend-url` use the CloudFront domain shared with the frontend: `https://d3fg3ugbcqvkxj.cloudfront.net/api/auth/notion/callback` (it must also be registered in the Notion integration) and `https://d3fg3ugbcqvkxj.cloudfront.net`. A new value reaches the Lambda on the next deploy.
 
-`SESSIONS_TABLE_NAME` is the DynamoDB sessions table of the stage (`oracle-<stage>-sessions`), created by the same stack. Removing the stack keeps the table.
+`SESSIONS_TABLE_NAME` (`oracle-<stage>-sessions`) and `STRUCTURES_TABLE_NAME` (`oracle-<stage>-structures`, the confirmed PARA structure of each user) are the DynamoDB tables of the stage, created by the same stack. Removing the stack keeps the tables.
 
 ### Continuous deployment
 

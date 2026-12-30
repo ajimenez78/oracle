@@ -9,6 +9,7 @@ custom:
   # Personal test stages are named sandbox-<name>, so their tables start with
   # oracle-sandbox- (the OracleDevReader permission set relies on it).
   sessionsTableName: ${self:service}-${sls:stage}-sessions
+  structuresTableName: ${self:service}-${sls:stage}-structures
   wsgi:
     app: src/app.app
     # Dependencies are installed once by the built-in python requirements
@@ -46,6 +47,7 @@ provider:
     FRONTEND_URL: ${ssm:/oracle/${sls:stage}/frontend-url}
     OPENAI_API_KEY: ${ssm:/oracle/${sls:stage}/openai-api-key}
     SESSIONS_TABLE_NAME: !Ref SessionsTable
+    STRUCTURES_TABLE_NAME: !Ref StructuresTable
   iam:
     role:
       statements:
@@ -55,6 +57,11 @@ provider:
             - dynamodb:PutItem
             - dynamodb:DeleteItem
           Resource: !GetAtt SessionsTable.Arn
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+          Resource: !GetAtt StructuresTable.Arn
   # Uncomment to easily set up a custom domain. Read the docs for more details:
   # https://www.serverless.com/framework/docs/providers/aws/guide/domains
   # domain: api.example.com
@@ -107,3 +114,21 @@ resources:
         TimeToLiveSpecification:
           AttributeName: expiresAt
           Enabled: true
+    # The confirmed PARA structure: one item per user and workspace.
+    StructuresTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: RetainExceptOnCreate
+      UpdateReplacePolicy: Retain
+      Properties:
+        TableName: ${self:custom.structuresTableName}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: workspaceId
+            AttributeType: S
+          - AttributeName: notionUserId
+            AttributeType: S
+        KeySchema:
+          - AttributeName: workspaceId
+            KeyType: HASH
+          - AttributeName: notionUserId
+            KeyType: RANGE
